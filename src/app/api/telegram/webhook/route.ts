@@ -1,0 +1,163 @@
+import { NextRequest, NextResponse } from "next/server";
+import { runMemberAgent } from "@/lib/ai-agents";
+import { makeId, readStore, updateStore } from "@/lib/store";
+import { getTelegramConfig, sendTelegramMessage } from "@/lib/telegram";
+import { WebhookEventLog } from "@/lib/types";
+
+interface TelegramUpdate {
+  update_id?: number;
+  message?: {
+    message_id?: number;
+    text?: string;
+    chat?: {
+      id: number | string;
+      type?: string;
+      title?: string;
+    };
+    from?: {
+      id?: number | string;
+      username?: string;
+      first_name?: string;
+      last_name?: string;
+    };
+  };
+}
+
+export async function GET() {
+  const config = getTelegramConfig();
+  const state = readStore();
+  return NextResponse.json({
+    status: "ready",
+    botUsername: config.botUsername,
+    liveTelegramApiEnabled: config.isLiveConfigured,
+    policy: "ONLY Active Members may query Suppliers/Customers, view Matches, or create Posters via Telegram Webhook.",
+    commands: ["/start", "/suppliers <query>", "/customers <query>", "/matches", "/poster <topic>"],
+    recentEventsCount: state.webhookLogs.length,
+  });
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const config = getTelegramConfig();
+    const headerSecret = req.headers.get("x-telegram-bot-api-secret-token");
+    const isSimulated = req.headers.get("x-cc-simulate") === "true";
+
+    // Enforce secret token when live Telegram calls the webhook (if configured)
+    if (!isSimulated && config.isLiveConfigured && config.webhookSecret) {
+      if (headerSecret !== config.webhookSecret) {
+        return NextResponse.json({ error: "Invalid Telegram webhook secret." }, { status: 401 });
+      }
+    }
+
+    const update = (await req.json()) as TelegramUpdate;
+    const msg = update.message;
+    if (!msg || !msg.text) {
+      return NextResponse.json({ ok: true, ignored: true });
+    }
+
+    const rawUsername = msg.from?.username?.trim() || "";
+    const normalizedHandle = rawUsername
+      ? rawUsername.startsWith("@")
+        ? rawUsername.toLowerCase()
+        : `@${rawUsername.toLowerCase()}`
+      : "";
+    const chatId = String(msg.chat?.id ?? msg.from?.id ?? "unknown");
+    const incomingText = msg.text.trim();
+
+    const state = readStore();
+    const member = state.members.find(
+      (m) =>
+        (normalizedHandle && m.telegramHandle.toLowerCase() === normalizedHandle) ||
+        (m.telegramChatId && m.telegramChatId === chatId)
+    );
+
+    const now = new Date().toISOString();
+
+    // Gate 1: Unregistered or Non-Active Member -> Block Supplier/Customer search & Poster tools
+    if (!member || member.category !== "Active Member") {
+      const denyText = !member
+        ? `🔒 Access Restricted — Your Telegram account (${normalizedHandle || chatId}) is not registered as an Active Member of CorporateConnections Cambodia. Please contact our Chapter Directors to apply.`
+        : `🔒 Access Restricted — Hi ${member.contactPerson}, the CC Cambodia AI Supplier/Customer Bot is exclusive to Active Members. Your current category is "${member.category}". Contact your Chapter Director to activate full membership.`;
+
+      const delivery = isSimulated
+        ? { ok: true, mode: "Telegram Simulation" as const, detail: "Simulated webhook reply" }
+        : await sendTelegramMessage(chatId, denyText);
+
+      const event: WebhookEventLog = {
+        id: makeId("wh"),
+        receivedAt: now,
+        telegramUsername: normalizedHandle || `chat:${chatId}`,
+        telegramChatId: chatId,
+        incomingText,
+        matchedMemberName: member?.contactPerson,
+        matchedCategory: member?.category ?? "Unregistered",
+        accessGranted: false,
+        intent: "access_denied",
+        replyPreview: denyText,
+        deliveryMode:
+          delivery.mode === "Live Telegram API" ? "Live Telegram API" : "Webhook Simulation",
+      };
+
+      updateStore((s) => {
+        s.webhookLogs.unshift(event);
+      });
+
+      return NextResponse.json({
+        ok: true,
+        accessGranted: false,
+        replyText: denyText,
+        event,
+      });
+    }
+
+    // Gate 2: Active Member verified! Run Member AI Agent
+    const agentResult = runMemberAgent(member, incomingText, state);
+
+    // Format plain/HTML-friendly Telegram reply
+    let replyText = agentResult.reply.replace(/\*\*/g, "");
+    if (agentResult.poster) {
+      replyText += `\n\n🎨 Poster Created: "${agentResult.poster.headline}"\nShare Tag: ${agentResult.poster.ctaText}\nOpen CC Cambodia Hub → Poster Studio to download PNG or forward to your Telegram groups.`;
+    }
+
+    const delivery = isSimulated
+      ? { ok: true, mode: "Telegram Simulation" as const, detail: "Simulated webhook reply" }
+      : await sendTelegramMessage(chatId, replyText);
+
+    const event: WebhookEventLog = {
+      id: makeId("wh"),
+      receivedAt: now,
+      telegramUsername: member.telegramHandle,
+      telegramChatId: chatId,
+      incomingText,
+      matchedMemberName: member.contactPerson,
+      matchedCategory: member.category,
+      accessGranted: true,
+      intent: agentResult.intent,
+      replyPreview: replyText.slice(0, 260),
+      deliveryMode:
+        delivery.mode === "Live Telegram API" ? "Live Telegram API" : "Webhook Simulation",
+    };
+
+    updateStore((s) => {
+      s.webhookLogs.unshift(event);
+      if (agentResult.poster) {
+        s.posters.unshift(agentResult.poster);
+      }
+      const target = s.members.find((m) => m.id === member.id);
+      if (target) {
+        target.telegramChatId = chatId;
+        target.lastActiveAt = now;
+      }
+    });
+
+    return NextResponse.json({
+      ok: true,
+      accessGranted: true,
+      replyText,
+      agentResult,
+      event,
+    });
+  } catch {
+    return NextResponse.json({ error: "Invalid Telegram webhook payload." }, { status: 400 });
+  }
+}
