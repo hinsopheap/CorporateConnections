@@ -25,6 +25,11 @@ export function readStore(): StoreState {
       const raw = fs.readFileSync(STORE_PATH, "utf-8");
       const parsed = JSON.parse(raw) as StoreState;
       if (parsed && Array.isArray(parsed.members) && Array.isArray(parsed.administrators)) {
+        if (!Array.isArray(parsed.telegramAlerts)) {
+          parsed.telegramAlerts = JSON.parse(
+            JSON.stringify(INITIAL_STORE_STATE.telegramAlerts)
+          );
+        }
         globalForStore.__ccCambodiaStore = parsed;
         return parsed;
       }

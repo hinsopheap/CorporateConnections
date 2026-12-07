@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runMemberAgent } from "@/lib/ai-agents";
+import { createAndDispatchTelegramAlert } from "@/lib/alerts";
 import { makeId, readStore, updateStore } from "@/lib/store";
 import { getTelegramConfig, sendTelegramMessage } from "@/lib/telegram";
 import { WebhookEventLog } from "@/lib/types";
@@ -100,6 +101,18 @@ export async function POST(req: NextRequest) {
 
       updateStore((s) => {
         s.webhookLogs.unshift(event);
+      });
+
+      await createAndDispatchTelegramAlert({
+        audience: "admin",
+        alertType: "bot_access_blocked",
+        title: `Bot Access Blocked: ${normalizedHandle || chatId}`,
+        message: `🔒 Telegram Bot Alert: ${member ? `${member.contactPerson} (${member.category})` : `Unregistered user ${normalizedHandle || chatId}`} tried messaging "${incomingText.slice(0, 80)}" to @CCCambodiaAIBot.`,
+        telegramChannel: "@cc_cambodia_admins",
+        relatedMemberId: member?.id,
+        relatedMemberName: member?.contactPerson,
+        relatedCompany: member?.companyName,
+        relatedCategory: member?.category,
       });
 
       return NextResponse.json({

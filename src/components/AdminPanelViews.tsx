@@ -16,6 +16,7 @@ import {
   Zap,
   Globe,
   ClipboardList,
+  Bell,
 } from "lucide-react";
 import {
   AdminAuditEntry,
@@ -26,6 +27,7 @@ import {
   MemberCategory,
   OutreachLog,
   SupplierCustomerMatch,
+  TelegramAlert,
   WebhookEventLog,
 } from "@/lib/types";
 import { CategoryBadge, SourceBadge } from "./CategoryBadge";
@@ -56,48 +58,101 @@ interface AdminChatMessage {
 export function AdminStripBanner({
   administrators,
   activeAdmin,
+  adminAlerts,
   onSelectAdmin,
+  onOpenAdminTelegram,
+  onMarkAdminAlertsRead,
 }: {
   administrators: Administrator[];
   activeAdmin: Administrator;
+  adminAlerts: TelegramAlert[];
   onSelectAdmin: (id: Administrator["id"]) => void;
+  onOpenAdminTelegram: () => void;
+  onMarkAdminAlertsRead: () => Promise<void>;
 }) {
+  const unreadCount = adminAlerts.filter((a) => !a.read).length;
+  const latestAlert = adminAlerts[0];
+
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-zinc-900/15 bg-gradient-to-r from-[#111315] via-[#1C1F26] to-[#1E1B4B] p-4 text-white sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFD100]/15 text-[#FFD100] ring-1 ring-[#FFD100]/30">
-          <Shield className="h-5 w-5" />
+    <div className="space-y-3">
+      <div className="flex flex-col gap-3 rounded-2xl border border-zinc-900/15 bg-gradient-to-r from-[#111315] via-[#1C1F26] to-[#1E1B4B] p-4 text-white sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFD100]/15 text-[#FFD100] ring-1 ring-[#FFD100]/30">
+            <Shield className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="text-[10px] font-bold tracking-widest text-[#FFD100] uppercase">
+              3-Administrator AI Operations Console
+            </div>
+            <div className="text-sm font-bold">
+              Active Operator: {activeAdmin.name}{" "}
+              <span className="font-normal text-zinc-300">({activeAdmin.roleLevel})</span>
+            </div>
+          </div>
         </div>
-        <div>
-          <div className="text-[10px] font-bold tracking-widest text-[#FFD100] uppercase">
-            3-Administrator AI Operations Console
-          </div>
-          <div className="text-sm font-bold">
-            Active Operator: {activeAdmin.name}{" "}
-            <span className="font-normal text-zinc-300">({activeAdmin.roleLevel})</span>
-          </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {administrators.map((adm, idx) => (
+            <button
+              key={adm.id}
+              type="button"
+              onClick={() => onSelectAdmin(adm.id)}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                activeAdmin.id === adm.id
+                  ? "bg-[#FFD100] text-zinc-950 shadow-sm"
+                  : "bg-white/10 text-zinc-200 hover:bg-white/20"
+              }`}
+            >
+              <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-black/20 text-[10px] font-bold">
+                {idx + 1}
+              </span>
+              {adm.name}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        {administrators.map((adm, idx) => (
-          <button
-            key={adm.id}
-            type="button"
-            onClick={() => onSelectAdmin(adm.id)}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-              activeAdmin.id === adm.id
-                ? "bg-[#FFD100] text-zinc-950 shadow-sm"
-                : "bg-white/10 text-zinc-200 hover:bg-white/20"
-            }`}
-          >
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-black/20 text-[10px] font-bold">
-              {idx + 1}
-            </span>
-            {adm.name}
-          </button>
-        ))}
-      </div>
+      {/* Real-Time Admin Telegram Alert Dashboard Strip */}
+      {latestAlert && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5">
+            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-zinc-950">
+              <Bell className="h-4 w-4" />
+            </div>
+            <div className="text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-bold text-zinc-900">
+                  Admin Telegram Alert ({latestAlert.telegramChannel})
+                </span>
+                {unreadCount > 0 && (
+                  <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                    {unreadCount} Unread
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 text-zinc-700">{latestAlert.message}</p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                onClick={onMarkAdminAlertsRead}
+                className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-zinc-700 hover:bg-amber-100"
+              >
+                Mark Read
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onOpenAdminTelegram}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2AABEE] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#1e98d8]"
+            >
+              <Send className="h-3.5 w-3.5" /> Open Admin Telegram
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

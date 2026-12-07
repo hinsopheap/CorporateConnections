@@ -26,6 +26,7 @@ import {
   OutreachLog,
   PosterSpec,
   SupplierCustomerMatch,
+  TelegramAlert,
 } from "@/lib/types";
 import { CAMBODIA_CITIES } from "@/lib/seed-data";
 import { CategoryBadge, SourceBadge } from "./CategoryBadge";
@@ -65,6 +66,7 @@ export function MemberOverviewView({
   members,
   matches,
   outreachLogs,
+  memberAlerts,
   onNavigate,
   onSelectMember,
   onSendTelegram,
@@ -74,6 +76,7 @@ export function MemberOverviewView({
   members: Member[];
   matches: SupplierCustomerMatch[];
   outreachLogs: OutreachLog[];
+  memberAlerts: TelegramAlert[];
   onNavigate: (tab: string) => void;
   onSelectMember: (member: Member) => void;
   onSendTelegram: (
@@ -150,11 +153,19 @@ export function MemberOverviewView({
             <div className="mt-4 flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
+                onClick={() => onNavigate("telegram-bot")}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#2AABEE] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#1e98d8]"
+              >
+                <Send className="h-4 w-4" />
+                Open Telegram Bot UI
+              </button>
+              <button
+                type="button"
                 onClick={() => onNavigate("chatbot")}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#FFD100] px-4 py-2.5 text-xs font-bold text-zinc-950 transition hover:bg-[#f4c900]"
               >
                 <Sparkles className="h-4 w-4" />
-                Open AI Chatbot & Poster Studio
+                AI Chatbot &amp; Poster Studio
               </button>
               <button
                 type="button"
@@ -273,6 +284,41 @@ export function MemberOverviewView({
             </div>
           </div>
         </form>
+      )}
+
+      {/* New Member Joining Telegram Alert Strip */}
+      {memberAlerts.length > 0 && (
+        <div className="rounded-2xl border border-sky-200 bg-gradient-to-r from-sky-50 via-white to-emerald-50/70 p-4 shadow-2xs">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2AABEE] text-white">
+                <Send className="h-4 w-4" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-bold tracking-wider text-sky-700 uppercase">
+                    Telegram Member Alert • New Member Joined
+                  </span>
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                    {memberAlerts.length} Recent
+                  </span>
+                </div>
+                <p className="mt-1 text-xs font-medium text-zinc-800">
+                  {memberAlerts[0].message}
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <button
+                type="button"
+                onClick={() => onNavigate("telegram-bot")}
+                className="rounded-xl bg-[#2AABEE] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1e98d8]"
+              >
+                View in Telegram
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* KPI Grid (3 Categories + Matches) */}

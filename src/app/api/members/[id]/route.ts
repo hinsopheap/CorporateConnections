@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createAndDispatchTelegramAlert } from "@/lib/alerts";
 import { makeId, updateStore } from "@/lib/store";
 import { Member, MemberCategory } from "@/lib/types";
 
@@ -11,12 +12,14 @@ export async function PATCH(
     const body = (await req.json()) as Partial<Member> & { adminId?: string };
 
     let updated: Member | undefined;
+    let previousCategory: MemberCategory | undefined;
 
     updateStore((state) => {
       const idx = state.members.findIndex((m) => m.id === id);
       if (idx === -1) return;
 
       const existing = state.members[idx];
+      previousCategory = existing.category;
       const nextCategory: MemberCategory = body.category ?? existing.category;
       const merged: Member = {
         ...existing,
@@ -56,6 +59,35 @@ export async function PATCH(
 
     if (!updated) {
       return NextResponse.json({ error: "Member not found." }, { status: 404 });
+    }
+
+    // If member category changed, push Admin Telegram alert & (when promoted to Active Member) alert all Members!
+    if (previousCategory && updated.category !== previousCategory) {
+      await createAndDispatchTelegramAlert({
+        audience: "admin",
+        alertType: "member_promoted",
+        title: `Category Updated: ${updated.contactPerson}`,
+        message: `🔄 Admin Alert: ${updated.contactPerson} (${updated.companyName}) moved from ${previousCategory} → ${updated.category}.`,
+        telegramChannel: "@cc_cambodia_admins",
+        relatedMemberId: updated.id,
+        relatedMemberName: updated.contactPerson,
+        relatedCompany: updated.companyName,
+        relatedCategory: updated.category,
+      });
+
+      if (updated.category === "Active Member") {
+        await createAndDispatchTelegramAlert({
+          audience: "member",
+          alertType: "new_member_joined",
+          title: `New Active Member: ${updated.contactPerson}`,
+          message: `🌟 Congratulations & welcome to ${updated.contactPerson} (${updated.companyName} — ${updated.industry}, ${updated.city}) as our newest Active Member! Connect on Telegram ${updated.telegramHandle}.`,
+          telegramChannel: "@cc_phnompenh_active",
+          relatedMemberId: updated.id,
+          relatedMemberName: updated.contactPerson,
+          relatedCompany: updated.companyName,
+          relatedCategory: updated.category,
+        });
+      }
     }
 
     return NextResponse.json({ member: updated });

@@ -172,6 +172,28 @@ export interface AdminAuditEntry {
   createdAt: string;
 }
 
+export interface TelegramAlert {
+  id: string;
+  audience: "admin" | "member";
+  alertType:
+    | "new_member_joined"
+    | "member_promoted"
+    | "lead_imported"
+    | "bot_access_blocked"
+    | "poster_shared"
+    | "admin_manual_alert";
+  title: string;
+  message: string;
+  telegramChannel: string; // e.g. "@cc_cambodia_admins" or "@cc_phnompenh_active"
+  relatedMemberId?: string;
+  relatedMemberName?: string;
+  relatedCompany?: string;
+  relatedCategory?: MemberCategory;
+  deliveryMode: "Live Telegram API" | "Telegram Simulation";
+  read: boolean;
+  createdAt: string;
+}
+
 export interface StoreState {
   members: Member[];
   administrators: Administrator[];
@@ -181,4 +203,5 @@ export interface StoreState {
   webhookLogs: WebhookEventLog[];
   adminAuditLog: AdminAuditEntry[];
   posters: PosterSpec[];
+  telegramAlerts: TelegramAlert[];
 }

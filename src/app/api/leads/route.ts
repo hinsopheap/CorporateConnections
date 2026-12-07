@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { searchDiscoveredLeads } from "@/lib/ai-agents";
+import { createAndDispatchTelegramAlert } from "@/lib/alerts";
 import { makeId, readStore, updateStore } from "@/lib/store";
 import { Member } from "@/lib/types";
 
@@ -87,6 +88,18 @@ export async function POST(req: NextRequest) {
         detail: `Imported ${lead.fullName} (${lead.companyName}) from ${lead.source} (${lead.communityName}) under Lead Member.`,
         createdAt: now,
       });
+    });
+
+    await createAndDispatchTelegramAlert({
+      audience: "admin",
+      alertType: "lead_imported",
+      title: `Lead Imported by ${admin.name}`,
+      message: `📥 Admin Alert: ${admin.name} imported ${newMember.contactPerson} (${newMember.companyName}, ${newMember.city}) from ${lead.source} under Lead Member.`,
+      telegramChannel: "@cc_cambodia_admins",
+      relatedMemberId: newMember.id,
+      relatedMemberName: newMember.contactPerson,
+      relatedCompany: newMember.companyName,
+      relatedCategory: "Lead Member",
     });
 
     return NextResponse.json({ member: newMember, alreadyImported: false }, { status: 201 });

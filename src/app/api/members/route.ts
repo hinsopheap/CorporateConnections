@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createAndDispatchTelegramAlert } from "@/lib/alerts";
 import { CAMBODIA_CITIES } from "@/lib/seed-data";
 import { makeId, readStore, updateStore } from "@/lib/store";
 import { Industry, LeadSource, Member, MemberCategory } from "@/lib/types";
@@ -103,6 +104,32 @@ export async function POST(req: NextRequest) {
           });
         }
       }
+    });
+
+    // Auto-alert 1: Alert existing Members via Telegram on new member joining
+    await createAndDispatchTelegramAlert({
+      audience: "member",
+      alertType: "new_member_joined",
+      title: `New Member Joined: ${newMember.contactPerson}`,
+      message: `🎉 Welcome ${newMember.contactPerson} (${newMember.companyName} — ${newMember.industry}, ${newMember.city}) who just joined CorporateConnections Cambodia as a ${newMember.category}! Connect on Telegram ${newMember.telegramHandle}.`,
+      telegramChannel: "@cc_phnompenh_active",
+      relatedMemberId: newMember.id,
+      relatedMemberName: newMember.contactPerson,
+      relatedCompany: newMember.companyName,
+      relatedCategory: newMember.category,
+    });
+
+    // Auto-alert 2: Alert the 3 Administrators via Telegram + Admin Dashboard
+    await createAndDispatchTelegramAlert({
+      audience: "admin",
+      alertType: "new_member_joined",
+      title: `New ${newMember.category} Joined`,
+      message: `🔔 Admin Dashboard Alert: ${newMember.contactPerson} (${newMember.companyName}, ${newMember.city}) was added under ${newMember.category}. Telegram: ${newMember.telegramHandle}.`,
+      telegramChannel: "@cc_cambodia_admins",
+      relatedMemberId: newMember.id,
+      relatedMemberName: newMember.contactPerson,
+      relatedCompany: newMember.companyName,
+      relatedCategory: newMember.category,
     });
 
     return NextResponse.json({ member: newMember }, { status: 201 });

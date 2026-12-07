@@ -15,6 +15,8 @@ import {
   Menu,
   X,
   CheckCircle2,
+  Send,
+  Bell,
 } from "lucide-react";
 import {
   Administrator,
@@ -40,6 +42,10 @@ import {
   AdminStripBanner,
   AdminTelegramAndAutomationsView,
 } from "./AdminPanelViews";
+import {
+  AdminTelegramInterface,
+  MemberTelegramInterface,
+} from "./TelegramBotInterfaces";
 
 interface HydratedState extends StoreState {
   matches: SupplierCustomerMatch[];
@@ -69,6 +75,7 @@ export function UnifiedPlatformApp() {
   const [activeAdminId, setActiveAdminId] = useState<Administrator["id"]>("admin-1");
   const [selectedDrawerMemberId, setSelectedDrawerMemberId] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [alertsDropdownOpen, setAlertsDropdownOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -110,6 +117,20 @@ export function UnifiedPlatformApp() {
   const drawerMember: Member | null = selectedDrawerMemberId
     ? data.members.find((m) => m.id === selectedDrawerMemberId) || null
     : null;
+
+  const memberAlerts = (data.telegramAlerts || []).filter((a) => a.audience === "member");
+  const adminAlerts = (data.telegramAlerts || []).filter((a) => a.audience === "admin");
+  const unreadMemberAlerts = memberAlerts.filter((a) => !a.read).length;
+  const unreadAdminAlerts = adminAlerts.filter((a) => !a.read).length;
+
+  const handleMarkAlertsRead = async (audience: "admin" | "member") => {
+    await fetch("/api/alerts", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ markAllForAudience: audience }),
+    });
+    await fetchState();
+  };
 
   const handleSendTelegram = async (
     recipientLabel: string,
@@ -183,6 +204,12 @@ export function UnifiedPlatformApp() {
 
   const memberNav = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
+    {
+      id: "telegram-bot",
+      label: "Telegram Bot UI",
+      icon: Send,
+      badge: unreadMemberAlerts > 0 ? `${unreadMemberAlerts} New` : "Live Bot",
+    },
     { id: "directory", label: "Member Directory", icon: Users },
     { id: "matches", label: "Supplier–Customer Matches", icon: Handshake },
     { id: "chatbot", label: "AI Chatbot & Posters", icon: Bot, badge: "Active Only" },
@@ -192,9 +219,15 @@ export function UnifiedPlatformApp() {
 
   const adminNav = [
     { id: "admin-agent", label: "Admin AI Agent", icon: Bot, badge: "3 Admins" },
+    {
+      id: "admin-telegram-bot",
+      label: "Admin Telegram Bot",
+      icon: Send,
+      badge: unreadAdminAlerts > 0 ? `${unreadAdminAlerts} Alerts` : "Bot UI",
+    },
     { id: "lead-discovery", label: "Lead Discovery", icon: Compass },
     { id: "admin-database", label: "Member DB & Categories", icon: Database },
-    { id: "admin-telegram", label: "Telegram, Webhook & Rules", icon: Radio },
+    { id: "admin-telegram", label: "Outreach, Webhook & Rules", icon: Radio },
   ];
 
   // Quick persona choices so stakeholders can test Active vs Prospective vs Lead immediately
@@ -401,11 +434,71 @@ export function UnifiedPlatformApp() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="hidden items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1 text-[11px] font-semibold text-sky-700 ring-1 ring-sky-600/15 sm:inline-flex">
-              <Radio className="h-3 w-3" />
-              Telegram Webhook: {data.telegramConfig.botUsername}
-            </span>
+          <div className="relative flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setAlertsDropdownOpen((v) => !v)}
+              className="relative inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1.5 text-[11px] font-semibold text-sky-800 ring-1 ring-sky-600/20 transition hover:bg-sky-100"
+            >
+              <Bell className="h-3.5 w-3.5 text-[#2AABEE]" />
+              <span className="hidden sm:inline">
+                {mode === "admin" ? "Admin Telegram Alerts" : "New Member Alerts"}
+              </span>
+              {(mode === "admin" ? unreadAdminAlerts : unreadMemberAlerts) > 0 && (
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                  {mode === "admin" ? unreadAdminAlerts : unreadMemberAlerts}
+                </span>
+              )}
+            </button>
+
+            {alertsDropdownOpen && (
+              <div className="absolute top-11 right-0 z-50 w-88 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl">
+                <div className="flex items-center justify-between border-b border-zinc-100 bg-zinc-50 px-4 py-3">
+                  <div className="text-xs font-bold text-zinc-900">
+                    {mode === "admin"
+                      ? "Admin Alerts via Telegram"
+                      : "New Member Joining Alerts"}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleMarkAlertsRead(mode)}
+                    className="text-[11px] font-semibold text-sky-700 hover:underline"
+                  >
+                    Mark all read
+                  </button>
+                </div>
+                <div className="max-h-80 divide-y divide-zinc-100 overflow-y-auto">
+                  {(mode === "admin" ? adminAlerts : memberAlerts).slice(0, 6).map((al) => (
+                    <div
+                      key={al.id}
+                      className={`p-3.5 text-xs ${al.read ? "bg-white" : "bg-sky-50/50"}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-zinc-900">{al.title}</span>
+                        <span className="text-[10px] text-sky-700">{al.telegramChannel}</span>
+                      </div>
+                      <p className="mt-1 text-[11px] leading-relaxed text-zinc-600">
+                        {al.message}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                <div className="border-t border-zinc-100 bg-zinc-50 p-2.5 text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAlertsDropdownOpen(false);
+                      if (mode === "admin") setAdminTab("admin-telegram-bot");
+                      else setMemberTab("telegram-bot");
+                    }}
+                    className="text-xs font-bold text-[#1A8CD8] hover:underline"
+                  >
+                    Open Live Telegram Interface →
+                  </button>
+                </div>
+              </div>
+            )}
+
             {mode === "member" ? (
               <div className="flex items-center gap-2">
                 <CategoryBadge category={currentMember.category} size="xs" />
@@ -431,9 +524,23 @@ export function UnifiedPlatformApp() {
                   members={data.members}
                   matches={data.matches}
                   outreachLogs={data.outreachLogs}
+                  memberAlerts={memberAlerts}
                   onNavigate={setMemberTab}
                   onSelectMember={(m) => setSelectedDrawerMemberId(m.id)}
                   onSendTelegram={handleSendTelegram}
+                  onRefresh={fetchState}
+                />
+              )}
+              {memberTab === "telegram-bot" && (
+                <MemberTelegramInterface
+                  key={currentMember.id}
+                  currentMember={currentMember}
+                  memberAlerts={memberAlerts}
+                  onSelectMemberById={(id) => setSelectedDrawerMemberId(id)}
+                  onSharePosterTelegram={handleSharePosterTelegram}
+                  onSendTelegram={handleSendTelegram}
+                  onMarkAlertsRead={() => handleMarkAlertsRead("member")}
+                  onSwitchToActiveDemo={() => setCurrentMemberId("mem-01")}
                   onRefresh={fetchState}
                 />
               )}
@@ -480,7 +587,10 @@ export function UnifiedPlatformApp() {
               <AdminStripBanner
                 administrators={data.administrators}
                 activeAdmin={activeAdmin}
+                adminAlerts={adminAlerts}
                 onSelectAdmin={setActiveAdminId}
+                onOpenAdminTelegram={() => setAdminTab("admin-telegram-bot")}
+                onMarkAdminAlertsRead={() => handleMarkAlertsRead("admin")}
               />
 
               {adminTab === "admin-agent" && (
@@ -490,6 +600,18 @@ export function UnifiedPlatformApp() {
                   adminAuditLog={data.adminAuditLog}
                   onImportLead={handleImportLead}
                   onSendTelegram={handleSendTelegram}
+                />
+              )}
+              {adminTab === "admin-telegram-bot" && (
+                <AdminTelegramInterface
+                  key={activeAdmin.id}
+                  activeAdmin={activeAdmin}
+                  adminAlerts={adminAlerts}
+                  discoveredLeads={data.discoveredLeads}
+                  onImportLead={handleImportLead}
+                  onSendTelegram={handleSendTelegram}
+                  onMarkAdminAlertsRead={() => handleMarkAlertsRead("admin")}
+                  onRefresh={fetchState}
                 />
               )}
               {adminTab === "lead-discovery" && (
