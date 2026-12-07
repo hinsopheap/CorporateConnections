@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
 
     const plainReply = agentResult.reply.replace(/\*\*/g, "");
     if (!isSimulated) {
-      await sendTelegramMessage(chatId, plainReply);
+      await sendTelegramMessage(chatId, plainReply, { useAdminBot: true });
     }
 
     return NextResponse.json({

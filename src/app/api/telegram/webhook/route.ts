@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { runMemberAgent } from "@/lib/ai-agents";
+import { runAdminAgent, runMemberAgent } from "@/lib/ai-agents";
 import { createAndDispatchTelegramAlert } from "@/lib/alerts";
 import { makeId, readStore, updateStore } from "@/lib/store";
 import { getTelegramConfig, sendTelegramMessage } from "@/lib/telegram";
@@ -65,14 +65,56 @@ export async function POST(req: NextRequest) {
     const chatId = String(msg.chat?.id ?? msg.from?.id ?? "unknown");
     const incomingText = msg.text.trim();
 
+    // Utility command /myid so Admins & Members can easily read their numeric chat_id for private Telegram groups
+    if (incomingText.toLowerCase().startsWith("/myid")) {
+      const idReply = `🆔 Telegram Chat Info\n• Chat ID: ${chatId}\n• Chat Type: ${msg.chat?.type || "private"}\n• Username: ${normalizedHandle || "(none)"}\n\nPaste this Chat ID into Vercel Environment Variables (TELEGRAM_MEMBER_GROUP_CHAT_ID or TELEGRAM_ADMIN_GROUP_CHAT_ID) to receive live alerts here.`;
+      if (!isSimulated) {
+        await sendTelegramMessage(chatId, idReply);
+      }
+      return NextResponse.json({ ok: true, accessGranted: true, replyText: idReply });
+    }
+
     const state = readStore();
+    const now = new Date().toISOString();
+
+    // Single-bot convenience: if one of the 3 Administrators sends an Admin slash command (/leads, /draft, /alert, /status), run Admin Agent directly!
+    const matchedAdmin = state.administrators.find(
+      (a) => a.active && normalizedHandle && a.telegramHandle.toLowerCase() === normalizedHandle
+    );
+    const isAdminCommand = /^\/(leads|draft|alert|status)\b/i.test(incomingText);
+    if (matchedAdmin && isAdminCommand) {
+      if (incomingText.toLowerCase().startsWith("/alert")) {
+        const alertBody =
+          incomingText.replace(/^\/alert\s*/i, "").trim() ||
+          `Admin alert triggered by ${matchedAdmin.name}`;
+        await createAndDispatchTelegramAlert({
+          audience: "admin",
+          alertType: "admin_manual_alert",
+          title: `Admin Alert from ${matchedAdmin.name}`,
+          message: `🚨 ${alertBody}`,
+          telegramChannel: "@cc_cambodia_admins",
+        });
+        const replyText = `✅ Admin Alert pushed to Dashboard & Admin Telegram Channel:\n"${alertBody}"`;
+        if (!isSimulated) await sendTelegramMessage(chatId, replyText);
+        return NextResponse.json({ ok: true, accessGranted: true, replyText });
+      }
+
+      const normalizedPrompt = incomingText
+        .replace(/^\/leads\b/i, "Search LinkedIn, Facebook, and online communities leads")
+        .replace(/^\/draft\b/i, "Draft a Telegram message for")
+        .replace(/^\/status\b/i, "Show live network health report");
+
+      const adminRes = runAdminAgent(matchedAdmin, normalizedPrompt, state);
+      const replyText = adminRes.reply.replace(/\*\*/g, "");
+      if (!isSimulated) await sendTelegramMessage(chatId, replyText);
+      return NextResponse.json({ ok: true, accessGranted: true, replyText, adminRes });
+    }
+
     const member = state.members.find(
       (m) =>
         (normalizedHandle && m.telegramHandle.toLowerCase() === normalizedHandle) ||
         (m.telegramChatId && m.telegramChatId === chatId)
     );
-
-    const now = new Date().toISOString();
 
     // Gate 1: Unregistered or Non-Active Member -> Block Supplier/Customer search & Poster tools
     if (!member || member.category !== "Active Member") {

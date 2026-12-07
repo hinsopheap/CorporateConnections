@@ -17,7 +17,9 @@ export async function createAndDispatchTelegramAlert(params: {
     params.telegramChannel ||
     (params.audience === "admin" ? "@cc_cambodia_admins" : "@cc_phnompenh_active");
 
-  const delivery = await sendTelegramMessage(channel, `${params.title}\n\n${params.message}`);
+  const delivery = await sendTelegramMessage(channel, `${params.title}\n\n${params.message}`, {
+    useAdminBot: params.audience === "admin",
+  });
 
   const alert: TelegramAlert = {
     id: makeId("alrt"),

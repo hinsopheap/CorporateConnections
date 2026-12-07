@@ -6,29 +6,54 @@ export interface TelegramSendResult {
 
 export function getTelegramConfig() {
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim() || "";
+  const adminToken = process.env.TELEGRAM_ADMIN_BOT_TOKEN?.trim() || token;
   const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim() || "cc-cambodia-secret-2026";
-  const defaultGroupChatId = process.env.TELEGRAM_DEFAULT_GROUP_CHAT_ID?.trim() || "";
+  const memberGroupChatId =
+    process.env.TELEGRAM_MEMBER_GROUP_CHAT_ID?.trim() ||
+    process.env.TELEGRAM_DEFAULT_GROUP_CHAT_ID?.trim() ||
+    "";
+  const adminGroupChatId = process.env.TELEGRAM_ADMIN_GROUP_CHAT_ID?.trim() || "";
   return {
     isLiveConfigured: Boolean(token),
     hasWebhookSecret: Boolean(webhookSecret),
     webhookSecret,
-    defaultGroupChatId,
+    defaultGroupChatId: memberGroupChatId,
+    memberGroupChatId,
+    adminGroupChatId,
+    hasDedicatedAdminBot: Boolean(process.env.TELEGRAM_ADMIN_BOT_TOKEN?.trim()),
+    adminToken,
     botUsername: process.env.TELEGRAM_BOT_USERNAME?.trim() || "@CCCambodiaAIBot",
   };
 }
 
+export function resolveTelegramTarget(chatIdOrHandle: string): string {
+  const cfg = getTelegramConfig();
+  if (
+    (chatIdOrHandle === "@cc_phnompenh_active" || chatIdOrHandle === "@cc_cambodia_deals") &&
+    cfg.memberGroupChatId
+  ) {
+    return cfg.memberGroupChatId;
+  }
+  if (chatIdOrHandle === "@cc_cambodia_admins" && cfg.adminGroupChatId) {
+    return cfg.adminGroupChatId;
+  }
+  return chatIdOrHandle;
+}
+
 export async function sendTelegramMessage(
   chatIdOrHandle: string,
-  text: string
+  text: string,
+  options?: { useAdminBot?: boolean }
 ): Promise<TelegramSendResult> {
-  const { isLiveConfigured } = getTelegramConfig();
-  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  const cfg = getTelegramConfig();
+  const token = options?.useAdminBot ? cfg.adminToken : process.env.TELEGRAM_BOT_TOKEN?.trim();
+  const resolvedTarget = resolveTelegramTarget(chatIdOrHandle);
 
-  if (!isLiveConfigured || !token) {
+  if (!token) {
     return {
       ok: true,
       mode: "Telegram Simulation",
-      detail: `Simulated Telegram delivery to ${chatIdOrHandle} (set TELEGRAM_BOT_TOKEN in .env.local for live Bot API delivery).`,
+      detail: `Simulated Telegram delivery to ${resolvedTarget} (set TELEGRAM_BOT_TOKEN in Vercel Environment Variables for live Bot API delivery).`,
     };
   }
 
@@ -37,9 +62,8 @@ export async function sendTelegramMessage(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        chat_id: chatIdOrHandle,
+        chat_id: resolvedTarget,
         text,
-        parse_mode: "HTML",
       }),
     });
 
@@ -55,7 +79,7 @@ export async function sendTelegramMessage(
     return {
       ok: true,
       mode: "Live Telegram API",
-      detail: `Delivered live via Telegram Bot API to ${chatIdOrHandle}.`,
+      detail: `Delivered live via Telegram Bot API to ${resolvedTarget}.`,
     };
   } catch (err) {
     return {
@@ -73,12 +97,13 @@ export async function sendTelegramPhoto(
 ): Promise<TelegramSendResult> {
   const { isLiveConfigured } = getTelegramConfig();
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  const resolvedTarget = resolveTelegramTarget(chatIdOrHandle);
 
   if (!isLiveConfigured || !token || !pngDataUrl) {
     return {
       ok: true,
       mode: "Telegram Simulation",
-      detail: `Simulated Telegram sendPhoto (PNG poster + caption) to ${chatIdOrHandle}.`,
+      detail: `Simulated Telegram sendPhoto (PNG poster + caption) to ${resolvedTarget}.`,
     };
   }
 
@@ -87,7 +112,7 @@ export async function sendTelegramPhoto(
     const buffer = Buffer.from(base64, "base64");
     const blob = new Blob([buffer], { type: "image/png" });
     const form = new FormData();
-    form.append("chat_id", chatIdOrHandle);
+    form.append("chat_id", resolvedTarget);
     form.append("caption", caption.slice(0, 1020));
     form.append("photo", blob, "cc-cambodia-poster.png");
 
