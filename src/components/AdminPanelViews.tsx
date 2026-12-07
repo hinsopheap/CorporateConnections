@@ -458,11 +458,11 @@ export function AdminLeadDiscoveryView({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="font-serif text-2xl font-bold text-zinc-900">
-            Lead Discovery — LinkedIn, Facebook &amp; Online Communities
+            Cambodia Lead Discovery — LinkedIn, Facebook &amp; Online Communities
           </h2>
           <p className="text-xs text-zinc-500">
-            Scout Cambodia executive leads across social networks and add them directly under{" "}
-            <strong>Lead Member</strong>.
+            Strictly scoped to Cambodia-based businesses &amp; executives. Add verified prospects
+            directly under <strong>Lead Member</strong>.
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">

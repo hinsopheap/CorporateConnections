@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { CAMBODIA_CITIES } from "@/lib/seed-data";
 import { makeId, readStore, updateStore } from "@/lib/store";
 import { Industry, LeadSource, Member, MemberCategory } from "@/lib/types";
 
@@ -50,6 +51,11 @@ export async function POST(req: NextRequest) {
         : `@${rawHandle}`
       : `@${body.contactPerson.toLowerCase().replace(/[^a-z0-9]/g, "_")}`;
 
+    const requestedCity = body.city?.trim() || "Phnom Penh";
+    const cambodiaCity = CAMBODIA_CITIES.includes(requestedCity as (typeof CAMBODIA_CITIES)[number])
+      ? requestedCity
+      : "Phnom Penh";
+
     const now = new Date().toISOString();
     const newMember: Member = {
       id: makeId("mem"),
@@ -58,7 +64,7 @@ export async function POST(req: NextRequest) {
       roleTitle: body.roleTitle?.trim() || "Executive",
       category,
       industry: (body.industry as Industry) || "Unclassified",
-      city: body.city?.trim() || "Phnom Penh",
+      city: cambodiaCity,
       chapter: body.chapter?.trim() || (category === "Lead Member" ? "Unassigned" : "CC Phnom Penh"),
       phone: body.phone?.trim() || "+855 12 000 000",
       email: body.email?.trim() || "",

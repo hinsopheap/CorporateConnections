@@ -8,6 +8,21 @@ import {
   WebhookEventLog,
 } from "./types";
 
+export const CAMBODIA_CITIES = [
+  "Phnom Penh",
+  "Siem Reap",
+  "Sihanoukville",
+  "Battambang",
+  "Kampot",
+  "Kandal",
+  "Kampong Cham",
+  "Takeo",
+  "Svay Rieng",
+  "Banteay Meanchey",
+  "Preah Vihear",
+  "Koh Kong",
+] as const;
+
 export const INITIAL_ADMINISTRATORS: Administrator[] = [
   {
     id: "admin-1",

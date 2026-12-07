@@ -27,6 +27,7 @@ import {
   PosterSpec,
   SupplierCustomerMatch,
 } from "@/lib/types";
+import { CAMBODIA_CITIES } from "@/lib/seed-data";
 import { CategoryBadge, SourceBadge } from "./CategoryBadge";
 import { PosterCanvasCard } from "./PosterCanvasCard";
 
@@ -87,6 +88,7 @@ export function MemberOverviewView({
   const [inviteName, setInviteName] = useState("");
   const [inviteCompany, setInviteCompany] = useState("");
   const [inviteTelegram, setInviteTelegram] = useState("");
+  const [inviteCity, setInviteCity] = useState<string>("Phnom Penh");
   const [inviteIndustry, setInviteIndustry] = useState<Industry>("Technology");
   const [submittingInvite, setSubmittingInvite] = useState(false);
 
@@ -109,6 +111,7 @@ export function MemberOverviewView({
           contactPerson: inviteName.trim(),
           companyName: inviteCompany.trim(),
           telegramHandle: inviteTelegram.trim(),
+          city: inviteCity,
           industry: inviteIndustry,
           category: "Prospective Member",
           sources: ["Chapter Referral"],
@@ -135,7 +138,7 @@ export function MemberOverviewView({
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 rounded-full bg-[#FFD100]/15 px-3 py-1 text-[11px] font-bold tracking-widest text-[#FFD100] uppercase">
-              CorporateConnections® Cambodia • Where Leaders Connect
+              CorporateConnections® Cambodia • Cambodia Members Only
             </div>
             <h1 className="mt-3 font-serif text-2xl font-bold tracking-tight sm:text-3xl">
               Good to see you, {currentMember.contactPerson}.
@@ -213,7 +216,7 @@ export function MemberOverviewView({
               Cancel
             </button>
           </div>
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-4">
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-5">
             <input
               required
               value={inviteName}
@@ -225,7 +228,7 @@ export function MemberOverviewView({
               required
               value={inviteCompany}
               onChange={(e) => setInviteCompany(e.target.value)}
-              placeholder="Company name"
+              placeholder="Cambodia company name"
               className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs"
             />
             <input
@@ -234,6 +237,17 @@ export function MemberOverviewView({
               placeholder="Telegram handle (e.g. @leader)"
               className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs"
             />
+            <select
+              value={inviteCity}
+              onChange={(e) => setInviteCity(e.target.value)}
+              className="rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs"
+            >
+              {CAMBODIA_CITIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}, Cambodia
+                </option>
+              ))}
+            </select>
             <div className="flex gap-2">
               <select
                 value={inviteIndustry}
