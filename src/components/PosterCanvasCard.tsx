@@ -108,7 +108,13 @@ export function PosterCanvasCard({
   compact = false,
 }: {
   poster: PosterSpec;
-  onShareTelegram?: (poster: PosterSpec, targetHandle: string, targetLabel: string, channelType: "Individual" | "Group") => Promise<void>;
+  onShareTelegram?: (
+    poster: PosterSpec,
+    targetHandle: string,
+    targetLabel: string,
+    channelType: "Individual" | "Group",
+    pngDataUrl?: string
+  ) => Promise<void>;
   compact?: boolean;
 }) {
   const [poster, setPoster] = useState<PosterSpec>(initialPoster);
@@ -118,12 +124,12 @@ export function PosterCanvasCard({
 
   const theme = THEME_CONFIG[poster.theme];
 
-  const handleDownloadPng = () => {
+  const renderPosterDataUrl = (): string | undefined => {
     const canvas = document.createElement("canvas");
     canvas.width = 1080;
     canvas.height = 1350;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) return undefined;
 
     // Background gradient
     const grad = ctx.createLinearGradient(0, 0, 1080, 1350);
@@ -213,9 +219,15 @@ export function PosterCanvasCard({
       1248
     );
 
+    return canvas.toDataURL("image/png");
+  };
+
+  const handleDownloadPng = () => {
+    const dataUrl = renderPosterDataUrl();
+    if (!dataUrl) return;
     const link = document.createElement("a");
     link.download = `CC-Cambodia-Poster-${poster.companyName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`;
-    link.href = canvas.toDataURL("image/png");
+    link.href = dataUrl;
     link.click();
   };
 
@@ -230,7 +242,8 @@ export function PosterCanvasCard({
             ? "CC Cambodia — Supplier & Deal Room"
             : `Friend / Direct (${shareTarget})`;
       const channelType = shareTarget.includes("cc_") ? "Group" : "Individual";
-      await onShareTelegram(poster, shareTarget, label, channelType);
+      const pngDataUrl = renderPosterDataUrl();
+      await onShareTelegram(poster, shareTarget, label, channelType, pngDataUrl);
       setSharedOk(true);
       setTimeout(() => setSharedOk(false), 3000);
     } finally {

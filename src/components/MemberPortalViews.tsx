@@ -691,6 +691,7 @@ export function MatchmakerView({
   matches,
   onSelectMember,
   onSendTelegram,
+  onTrackDeal,
 }: {
   currentMember: Member;
   members: Member[];
@@ -702,6 +703,7 @@ export function MatchmakerView({
     message: string,
     channelType?: "Individual" | "Group" | "Channel"
   ) => Promise<void>;
+  onTrackDeal?: (match: SupplierCustomerMatch) => Promise<void>;
 }) {
   const [scope, setScope] = useState<"all" | "mine">("all");
   const [search, setSearch] = useState("");
@@ -837,25 +839,36 @@ export function MatchmakerView({
                 <p className="mt-3 text-xs leading-relaxed text-zinc-600">{m.rationale}</p>
               </div>
 
-              <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
                 <CategoryBadge category={m.supplierCategory} size="xs" />
-                <button
-                  type="button"
-                  onClick={() => handleIntro(m)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800"
-                >
-                  {sentIds[m.id] ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-emerald-400" />
-                      Telegram Intro Sent
-                    </>
-                  ) : (
-                    <>
-                      <Send className="h-3.5 w-3.5" />
-                      Introduce via Telegram
-                    </>
+                <div className="flex flex-wrap gap-2">
+                  {onTrackDeal && (
+                    <button
+                      type="button"
+                      onClick={() => onTrackDeal(m)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                    >
+                      + Track Deal ($)
+                    </button>
                   )}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => handleIntro(m)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800"
+                  >
+                    {sentIds[m.id] ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        Telegram Intro Sent
+                      </>
+                    ) : (
+                      <>
+                        <Send className="h-3.5 w-3.5" />
+                        Introduce via Telegram
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
           );
@@ -882,7 +895,8 @@ export function MemberChatbotAndPosterView({
     poster: PosterSpec,
     targetHandle: string,
     targetLabel: string,
-    channelType: "Individual" | "Group"
+    channelType: "Individual" | "Group",
+    pngDataUrl?: string
   ) => Promise<void>;
   onSendTelegram: (
     recipientLabel: string,

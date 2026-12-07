@@ -80,7 +80,8 @@ export function MemberTelegramInterface({
     poster: PosterSpec,
     targetHandle: string,
     targetLabel: string,
-    channelType: "Individual" | "Group"
+    channelType: "Individual" | "Group",
+    pngDataUrl?: string
   ) => Promise<void>;
   onSendTelegram: (
     recipientLabel: string,

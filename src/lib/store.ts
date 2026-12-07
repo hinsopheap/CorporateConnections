@@ -30,6 +30,12 @@ export function readStore(): StoreState {
             JSON.stringify(INITIAL_STORE_STATE.telegramAlerts)
           );
         }
+        if (!Array.isArray(parsed.deals)) {
+          parsed.deals = JSON.parse(JSON.stringify(INITIAL_STORE_STATE.deals));
+        }
+        if (!Array.isArray(parsed.events)) {
+          parsed.events = JSON.parse(JSON.stringify(INITIAL_STORE_STATE.events));
+        }
         globalForStore.__ccCambodiaStore = parsed;
         return parsed;
       }

@@ -65,3 +65,56 @@ export async function sendTelegramMessage(
     };
   }
 }
+
+export async function sendTelegramPhoto(
+  chatIdOrHandle: string,
+  caption: string,
+  pngDataUrl?: string
+): Promise<TelegramSendResult> {
+  const { isLiveConfigured } = getTelegramConfig();
+  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+
+  if (!isLiveConfigured || !token || !pngDataUrl) {
+    return {
+      ok: true,
+      mode: "Telegram Simulation",
+      detail: `Simulated Telegram sendPhoto (PNG poster + caption) to ${chatIdOrHandle}.`,
+    };
+  }
+
+  try {
+    const base64 = pngDataUrl.replace(/^data:image\/\w+;base64,/, "");
+    const buffer = Buffer.from(base64, "base64");
+    const blob = new Blob([buffer], { type: "image/png" });
+    const form = new FormData();
+    form.append("chat_id", chatIdOrHandle);
+    form.append("caption", caption.slice(0, 1020));
+    form.append("photo", blob, "cc-cambodia-poster.png");
+
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+      method: "POST",
+      body: form,
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      return {
+        ok: false,
+        mode: "Live Telegram API",
+        detail: `Telegram sendPhoto returned ${res.status}: ${errText}`,
+      };
+    }
+
+    return {
+      ok: true,
+      mode: "Live Telegram API",
+      detail: `Delivered PNG poster live via Telegram sendPhoto to ${chatIdOrHandle}.`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      mode: "Live Telegram API",
+      detail: err instanceof Error ? err.message : "Network error calling Telegram sendPhoto",
+    };
+  }
+}

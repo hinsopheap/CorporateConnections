@@ -136,6 +136,7 @@ export interface OutreachLog {
   status: "Delivered" | "Queued" | "Failed";
   createdAt: string;
   posterId?: string;
+  photoPreviewUrl?: string;
 }
 
 export interface AutomationRule {
@@ -194,6 +195,56 @@ export interface TelegramAlert {
   createdAt: string;
 }
 
+export type DealStage =
+  | "Intro Sent"
+  | "Meeting Scheduled"
+  | "Proposal"
+  | "Closed Won"
+  | "Paused";
+
+export interface DealRecord {
+  id: string;
+  title: string;
+  supplierId: string;
+  supplierCompany: string;
+  supplierContact: string;
+  customerId: string;
+  customerCompany: string;
+  customerContact: string;
+  stage: DealStage;
+  valueUsd: number;
+  notes: string;
+  referredBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EventRsvp {
+  memberId: string;
+  memberName: string;
+  companyName: string;
+  telegramHandle: string;
+  status: "Confirmed" | "Bringing Guest";
+  guestName?: string;
+  guestCompany?: string;
+  respondedAt: string;
+}
+
+export interface ChapterEvent {
+  id: string;
+  title: string;
+  chapter: string;
+  city: string;
+  venue: string;
+  dateIso: string;
+  timeLabel: string;
+  description: string;
+  capacity: number;
+  hostAdminName: string;
+  rsvps: EventRsvp[];
+  createdAt: string;
+}
+
 export interface StoreState {
   members: Member[];
   administrators: Administrator[];
@@ -204,4 +255,6 @@ export interface StoreState {
   adminAuditLog: AdminAuditEntry[];
   posters: PosterSpec[];
   telegramAlerts: TelegramAlert[];
+  deals: DealRecord[];
+  events: ChapterEvent[];
 }

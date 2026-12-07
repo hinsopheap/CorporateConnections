@@ -17,6 +17,9 @@ import {
   CheckCircle2,
   Send,
   Bell,
+  DollarSign,
+  Calendar,
+  LogIn,
 } from "lucide-react";
 import {
   Administrator,
@@ -46,6 +49,11 @@ import {
   AdminTelegramInterface,
   MemberTelegramInterface,
 } from "./TelegramBotInterfaces";
+import {
+  AuthLoginModal,
+  ChapterEventsView,
+  DealsPipelineView,
+} from "./DealsAndEventsViews";
 
 interface HydratedState extends StoreState {
   matches: SupplierCustomerMatch[];
@@ -76,6 +84,13 @@ export function UnifiedPlatformApp() {
   const [selectedDrawerMemberId, setSelectedDrawerMemberId] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [alertsDropdownOpen, setAlertsDropdownOpen] = useState(false);
+  const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [authSession, setAuthSession] = useState<{
+    role: "admin" | "member";
+    id: string;
+    name: string;
+    telegramHandle: string;
+  } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -93,6 +108,21 @@ export function UnifiedPlatformApp() {
 
   useEffect(() => {
     fetchState();
+    fetch("/api/auth", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        if (res?.authenticated && res.session) {
+          setAuthSession(res.session);
+          if (res.session.role === "admin") {
+            setMode("admin");
+            setActiveAdminId(res.session.id as Administrator["id"]);
+          } else {
+            setMode("member");
+            setCurrentMemberId(res.session.id);
+          }
+        }
+      })
+      .catch(() => {});
   }, [fetchState]);
 
   if (!data) {
@@ -161,27 +191,50 @@ export function UnifiedPlatformApp() {
     poster: PosterSpec,
     targetHandle: string,
     targetLabel: string,
-    channelType: "Individual" | "Group"
+    channelType: "Individual" | "Group",
+    pngDataUrl?: string
   ) => {
     const caption = `🎨 [Poster] ${poster.headline}\n\n${poster.subheadline}\n\n${poster.highlights
       .map((h) => `✦ ${h}`)
       .join("\n")}\n\n${poster.ctaText}\n— ${poster.companyName} (${poster.telegramHandle})`;
 
-    await fetch("/api/telegram/send", {
+    await fetch("/api/telegram/send-photo", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         channelType,
         recipientLabel: targetLabel,
         recipientHandleOrId: targetHandle,
-        message: caption,
+        caption,
+        pngDataUrl,
         sentBy: currentMember.contactPerson,
-        sentByRole: "Active Member",
         posterId: poster.id,
       }),
     });
     await fetchState();
-    showToast(`Poster shared to ${targetLabel} on Telegram!`);
+    showToast(`PNG Poster sent via Telegram sendPhoto to ${targetLabel}!`);
+  };
+
+  const handleTrackDealFromMatch = async (match: SupplierCustomerMatch) => {
+    const res = await fetch("/api/deals", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: `${match.matchedOfferings[0] || "B2B Supply Partnership"} (${match.supplierCompany.split(" ")[0]} → ${match.customerCompany.split(" ")[0]})`,
+        supplierId: match.supplierId,
+        customerId: match.customerId,
+        stage: "Intro Sent",
+        valueUsd: 50000,
+        notes: match.rationale,
+        referredBy: mode === "admin" ? activeAdmin.name : currentMember.contactPerson,
+      }),
+    });
+    if (res.ok) {
+      await fetchState();
+      showToast("Added match to Deal & ROI Tracker ($50,000 est.)!");
+      if (mode === "member") setMemberTab("deals");
+      else setAdminTab("admin-deals");
+    }
   };
 
   const handleImportLead = async (leadId: string) => {
@@ -212,6 +265,8 @@ export function UnifiedPlatformApp() {
     },
     { id: "directory", label: "Member Directory", icon: Users },
     { id: "matches", label: "Supplier–Customer Matches", icon: Handshake },
+    { id: "deals", label: "Deals & ROI ($)", icon: DollarSign },
+    { id: "events", label: "Chapter Events", icon: Calendar },
     { id: "chatbot", label: "AI Chatbot & Posters", icon: Bot, badge: "Active Only" },
     { id: "messages", label: "Telegram Messages", icon: MessageSquare },
     { id: "profile", label: "My Profile", icon: UserCircle },
@@ -226,8 +281,10 @@ export function UnifiedPlatformApp() {
       badge: unreadAdminAlerts > 0 ? `${unreadAdminAlerts} Alerts` : "Bot UI",
     },
     { id: "lead-discovery", label: "Lead Discovery", icon: Compass },
-    { id: "admin-database", label: "Member DB & Categories", icon: Database },
-    { id: "admin-telegram", label: "Outreach, Webhook & Rules", icon: Radio },
+    { id: "admin-database", label: "Member DB & CSV", icon: Database },
+    { id: "admin-deals", label: "Deals & ROI ($)", icon: DollarSign },
+    { id: "admin-events", label: "Chapter Events", icon: Calendar },
+    { id: "admin-telegram", label: "Outreach, Webhook & Cron", icon: Radio },
   ];
 
   // Quick persona choices so stakeholders can test Active vs Prospective vs Lead immediately
@@ -499,6 +556,21 @@ export function UnifiedPlatformApp() {
               </div>
             )}
 
+            <button
+              type="button"
+              onClick={() => setLoginModalOpen(true)}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
+                authSession
+                  ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/20 hover:bg-emerald-100"
+                  : "bg-zinc-100 text-zinc-800 hover:bg-zinc-200"
+              }`}
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">
+                {authSession ? `Signed In: ${authSession.name}` : "Sign In"}
+              </span>
+            </button>
+
             {mode === "member" ? (
               <div className="flex items-center gap-2">
                 <CategoryBadge category={currentMember.category} size="xs" />
@@ -557,6 +629,26 @@ export function UnifiedPlatformApp() {
                   matches={data.matches}
                   onSelectMember={(m) => setSelectedDrawerMemberId(m.id)}
                   onSendTelegram={handleSendTelegram}
+                  onTrackDeal={handleTrackDealFromMatch}
+                />
+              )}
+              {memberTab === "deals" && (
+                <DealsPipelineView
+                  deals={data.deals || []}
+                  members={data.members}
+                  currentActorName={currentMember.contactPerson}
+                  onRefresh={fetchState}
+                  onToast={showToast}
+                />
+              )}
+              {memberTab === "events" && (
+                <ChapterEventsView
+                  events={data.events || []}
+                  currentMember={currentMember}
+                  isAdminMode={false}
+                  activeAdminId={activeAdmin.id}
+                  onRefresh={fetchState}
+                  onToast={showToast}
                 />
               )}
               {memberTab === "chatbot" && (
@@ -626,6 +718,26 @@ export function UnifiedPlatformApp() {
                   activeAdminId={activeAdmin.id}
                   onSelectMember={(m) => setSelectedDrawerMemberId(m.id)}
                   onRefresh={fetchState}
+                  onToast={showToast}
+                />
+              )}
+              {adminTab === "admin-deals" && (
+                <DealsPipelineView
+                  deals={data.deals || []}
+                  members={data.members}
+                  currentActorName={activeAdmin.name}
+                  onRefresh={fetchState}
+                  onToast={showToast}
+                />
+              )}
+              {adminTab === "admin-events" && (
+                <ChapterEventsView
+                  events={data.events || []}
+                  currentMember={currentMember}
+                  isAdminMode={true}
+                  activeAdminId={activeAdmin.id}
+                  onRefresh={fetchState}
+                  onToast={showToast}
                 />
               )}
               {adminTab === "admin-telegram" && (
@@ -657,6 +769,29 @@ export function UnifiedPlatformApp() {
         onSendTelegram={(label, handle, msg) =>
           handleSendTelegram(label, handle, msg, "Individual")
         }
+      />
+
+      {/* Secure Login / Session Modal */}
+      <AuthLoginModal
+        open={loginModalOpen}
+        session={authSession}
+        administrators={data.administrators}
+        onClose={() => setLoginModalOpen(false)}
+        onAuthenticated={(s) => {
+          setAuthSession(s);
+          if (s.role === "admin") {
+            setMode("admin");
+            setActiveAdminId(s.id as Administrator["id"]);
+          } else {
+            setMode("member");
+            setCurrentMemberId(s.id);
+          }
+          showToast(`Signed in securely as ${s.name} (${s.role})`);
+        }}
+        onLoggedOut={() => {
+          setAuthSession(null);
+          showToast("Signed out of session.");
+        }}
       />
 
       {/* Toast Notification */}
