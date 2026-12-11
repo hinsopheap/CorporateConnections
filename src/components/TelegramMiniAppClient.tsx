@@ -20,6 +20,8 @@ import {
   RefreshCw,
   ArrowUpRight,
   CheckCircle2,
+  Bot,
+  CheckCheck,
 } from "lucide-react";
 import { searchMembersByRole } from "@/lib/matching";
 import {
@@ -51,7 +53,24 @@ declare global {
   }
 }
 
-type MiniTab = "find" | "opps" | "posters" | "events" | "me";
+type MiniTab = "bot" | "find" | "opps" | "events" | "me";
+
+interface MiniBotMessage {
+  id: string;
+  sender: "me" | "bot";
+  text: string;
+  time: string;
+  accessGranted?: boolean;
+  matchedMembers?: Array<{
+    id: string;
+    companyName: string;
+    contactPerson: string;
+    telegramHandle: string;
+    city: string;
+    matchedOn: string[];
+  }>;
+  poster?: PosterSpec;
+}
 
 export function TelegramMiniAppClient() {
   const [data, setData] = useState<StoreState | null>(null);
@@ -60,7 +79,19 @@ export function TelegramMiniAppClient() {
   const [previewHandle, setPreviewHandle] = useState("@sokha_chan");
   const [activeMember, setActiveMember] = useState<Member | null>(null);
   const [activeAdmin, setActiveAdmin] = useState<Administrator | null>(null);
-  const [tab, setTab] = useState<MiniTab>("find");
+  const [tab, setTab] = useState<MiniTab>("bot");
+  const [botSubTab, setBotSubTab] = useState<"chat" | "posters">("chat");
+  const [botInput, setBotInput] = useState("");
+  const [botSending, setBotSending] = useState(false);
+  const [botMessages, setBotMessages] = useState<MiniBotMessage[]>([
+    {
+      id: "mini-bot-welcome",
+      sender: "bot",
+      time: "Now",
+      accessGranted: true,
+      text: "🇰🇭 Welcome to CC Cambodia AI Business Bot (@CCCambodiaAIBot)!\n\nAsk me to find Cambodia Suppliers or Customers, match partners, or create a shareable PNG poster for your Telegram groups.",
+    },
+  ]);
   const [toast, setToast] = useState<string | null>(null);
 
   // Find tab state
@@ -252,6 +283,69 @@ export function TelegramMiniAppClient() {
     }
   };
 
+  const handleSendMiniBotMessage = async (promptText: string) => {
+    const trimmed = promptText.trim();
+    if (!trimmed || botSending) return;
+    haptic();
+
+    const timeLabel = new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    setBotMessages((prev) => [
+      ...prev,
+      { id: `u-${Date.now()}`, sender: "me", text: trimmed, time: timeLabel },
+    ]);
+    setBotInput("");
+    setBotSending(true);
+
+    try {
+      const senderHandle = (
+        activeAdmin?.telegramHandle || effectiveMember.telegramHandle
+      ).replace(/^@/, "");
+      const res = await fetch("/api/telegram/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-cc-simulate": "true",
+        },
+        body: JSON.stringify({
+          update_id: Date.now(),
+          message: {
+            message_id: Math.floor(Math.random() * 10000),
+            text: trimmed,
+            chat: { id: effectiveMember.telegramChatId || "100200399", type: "private" },
+            from: {
+              id: effectiveMember.telegramChatId || "100200399",
+              username: senderHandle,
+              first_name: activeAdmin?.name || effectiveMember.contactPerson,
+            },
+          },
+        }),
+      });
+      const json = await res.json();
+      if (json.agentResult?.poster) {
+        setLatestPoster(json.agentResult.poster);
+      }
+      setBotMessages((prev) => [
+        ...prev,
+        {
+          id: `b-${Date.now()}`,
+          sender: "bot",
+          text: json.replyText || json.error || "No response from bot.",
+          time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          accessGranted: Boolean(json.accessGranted),
+          matchedMembers: json.agentResult?.matchedMembers,
+          poster: json.agentResult?.poster,
+        },
+      ]);
+      await loadState();
+    } finally {
+      setBotSending(false);
+    }
+  };
+
   const handleGeneratePoster = async (prompt: string) => {
     haptic();
     setGeneratingPoster(true);
@@ -408,7 +502,271 @@ export function TelegramMiniAppClient() {
 
         {/* Scrollable Mini App Body */}
         <main className="flex-1 space-y-4 overflow-y-auto p-4 pb-24">
-          {/* TAB 1: FIND SUPPLIERS & CUSTOMERS */}
+          {/* TAB 1: CC CAMBODIA AI BUSINESS BOT CHAT + QUICK POSTERS */}
+          {tab === "bot" && (
+            <div className="space-y-3">
+              {/* Sub-mode switcher: AI Bot Chat vs Quick Posters */}
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-zinc-200/80 p-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic();
+                    setBotSubTab("chat");
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 font-bold transition ${
+                    botSubTab === "chat"
+                      ? "bg-[#2AABEE] text-white shadow-xs"
+                      : "text-zinc-700"
+                  }`}
+                >
+                  <Bot className="h-3.5 w-3.5" /> AI Business Bot
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic();
+                    setBotSubTab("posters");
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 font-bold transition ${
+                    botSubTab === "posters"
+                      ? "bg-zinc-900 text-[#FFD100] shadow-xs"
+                      : "text-zinc-700"
+                  }`}
+                >
+                  <ImageIcon className="h-3.5 w-3.5" /> Poster Studio
+                </button>
+              </div>
+
+              {botSubTab === "chat" ? (
+                <div className="flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-[#DDE7D8] shadow-xs">
+                  {/* Bot Status Header */}
+                  <div className="flex items-center justify-between border-b border-zinc-200 bg-white px-3.5 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2AABEE] text-white">
+                        <Bot className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-zinc-900">
+                          CC Cambodia AI Business Bot
+                        </div>
+                        <div className="text-[10px] text-emerald-600">
+                          @CCCambodiaAIBot •{" "}
+                          {isActiveMember
+                            ? "Active Member Verified"
+                            : `${effectiveMember.category} (Locked)`}
+                        </div>
+                      </div>
+                    </div>
+                    {isActiveMember ? (
+                      <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                    ) : (
+                      <Lock className="h-4 w-4 text-amber-600" />
+                    )}
+                  </div>
+
+                  {/* Quick Tap Command Chips */}
+                  <div className="flex gap-1.5 overflow-x-auto border-b border-zinc-200/70 bg-white/90 px-3 py-2">
+                    {(activeAdmin
+                      ? [
+                          "/leads Logistics",
+                          "/draft Active Members",
+                          "/status",
+                          "/suppliers tax consultation",
+                          "/poster Business spotlight",
+                        ]
+                      : [
+                          "/suppliers tax consultation",
+                          "/customers digital solution",
+                          "/matches",
+                          "/poster Business spotlight",
+                          "/poster Invite friends",
+                        ]
+                    ).map((cmd) => (
+                      <button
+                        key={cmd}
+                        type="button"
+                        onClick={() => handleSendMiniBotMessage(cmd)}
+                        className="shrink-0 rounded-full bg-sky-50 px-2.5 py-1 font-mono text-[10px] font-bold text-sky-800 ring-1 ring-sky-200 hover:bg-[#2AABEE] hover:text-white"
+                      >
+                        {cmd}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Chat Bubbles */}
+                  <div
+                    className="max-h-[400px] min-h-[300px] space-y-2.5 overflow-y-auto p-3"
+                    style={{
+                      backgroundImage:
+                        "radial-gradient(rgba(16, 185, 129, 0.08) 1px, transparent 1px)",
+                      backgroundSize: "16px 16px",
+                    }}
+                  >
+                    {botMessages.map((msg) => (
+                      <div
+                        key={msg.id}
+                        className={`flex ${msg.sender === "me" ? "justify-end" : "justify-start"}`}
+                      >
+                        <div
+                          className={`max-w-[90%] rounded-2xl px-3 py-2 text-[11px] shadow-2xs ${
+                            msg.sender === "me"
+                              ? "rounded-br-sm bg-[#EEFFDE] text-zinc-900"
+                              : msg.accessGranted === false
+                                ? "rounded-bl-sm border border-rose-200 bg-rose-50 text-rose-950"
+                                : "rounded-bl-sm bg-white text-zinc-900"
+                          }`}
+                        >
+                          <div className="whitespace-pre-line leading-relaxed">{msg.text}</div>
+
+                          {msg.matchedMembers && msg.matchedMembers.length > 0 && (
+                            <div className="mt-2 space-y-1.5 border-t border-zinc-100 pt-2">
+                              {msg.matchedMembers.slice(0, 3).map((mm) => (
+                                <div
+                                  key={mm.id}
+                                  className="flex items-center justify-between gap-2 rounded-lg bg-sky-50/70 px-2 py-1.5"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="truncate font-bold text-zinc-900">
+                                      {mm.companyName}
+                                    </div>
+                                    <div className="truncate text-[10px] text-zinc-600">
+                                      {mm.contactPerson} • {mm.telegramHandle}
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => openTelegramDm(mm.telegramHandle)}
+                                    className="shrink-0 rounded-md bg-[#2AABEE] px-2 py-1 text-[10px] font-bold text-white"
+                                  >
+                                    DM
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {msg.poster && (
+                            <div className="mt-2.5">
+                              <PosterCanvasCard
+                                poster={msg.poster}
+                                onShareTelegram={handleSharePoster}
+                                compact
+                              />
+                            </div>
+                          )}
+
+                          <div className="mt-1 flex items-center justify-end gap-1 text-[9px] text-zinc-400">
+                            <span>{msg.time}</span>
+                            {msg.sender === "me" && (
+                              <CheckCheck className="h-3 w-3 text-[#2AABEE]" />
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    {botSending && (
+                      <div className="inline-block rounded-xl bg-white/90 px-2.5 py-1 text-[10px] font-semibold text-zinc-600">
+                        @CCCambodiaAIBot is typing…
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Message Composer */}
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleSendMiniBotMessage(botInput);
+                    }}
+                    className="flex items-center gap-2 border-t border-zinc-200 bg-white px-2.5 py-2"
+                  >
+                    <input
+                      value={botInput}
+                      onChange={(e) => setBotInput(e.target.value)}
+                      placeholder="Message @CCCambodiaAIBot (/suppliers, /customers, /poster)…"
+                      className="flex-1 bg-transparent px-2 py-1 text-xs text-zinc-900 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={botSending || !botInput.trim()}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#2AABEE] text-white disabled:opacity-50"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                    </button>
+                  </form>
+                </div>
+              ) : !isActiveMember ? (
+                <div className="rounded-2xl border border-amber-200 bg-white p-6 text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
+                    <Lock className="h-6 w-6" />
+                  </div>
+                  <h2 className="mt-3 font-serif text-lg font-bold text-zinc-900">
+                    Active Members Only
+                  </h2>
+                  <p className="mt-1.5 text-xs leading-relaxed text-zinc-600">
+                    AI Poster creation and Telegram `sendPhoto` sharing are exclusive to{" "}
+                    <strong>Active Members</strong> of CorporateConnections Cambodia. Your current
+                    tier is <strong>{effectiveMember.category}</strong>.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="rounded-2xl border border-zinc-200 bg-white p-3.5">
+                    <div className="flex items-center justify-between">
+                      <div className="text-xs font-bold text-zinc-900">
+                        1-Tap Executive Poster Generator
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700">
+                        <ShieldCheck className="h-3 w-3" /> Active Unlocked
+                      </span>
+                    </div>
+                    <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+                      <button
+                        type="button"
+                        disabled={generatingPoster}
+                        onClick={() =>
+                          handleGeneratePoster("Create a business spotlight poster for my company")
+                        }
+                        className="rounded-xl bg-zinc-900 py-2 text-[11px] font-bold text-white"
+                      >
+                        Spotlight
+                      </button>
+                      <button
+                        type="button"
+                        disabled={generatingPoster}
+                        onClick={() =>
+                          handleGeneratePoster("Create a poster looking for suppliers and partners")
+                        }
+                        className="rounded-xl bg-emerald-700 py-2 text-[11px] font-bold text-white"
+                      >
+                        Suppliers
+                      </button>
+                      <button
+                        type="button"
+                        disabled={generatingPoster}
+                        onClick={() =>
+                          handleGeneratePoster("Create an executive invitation poster for my friends")
+                        }
+                        className="rounded-xl bg-amber-600 py-2 text-[11px] font-bold text-white"
+                      >
+                        Invite Friend
+                      </button>
+                    </div>
+                  </div>
+
+                  {activePosterToShow && (
+                    <PosterCanvasCard
+                      key={activePosterToShow.id}
+                      poster={activePosterToShow}
+                      onShareTelegram={handleSharePoster}
+                      compact
+                    />
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: FIND SUPPLIERS & CUSTOMERS */}
           {tab === "find" && (
             <div className="space-y-3.5">
               <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-zinc-200/80 p-1 text-xs">
@@ -646,81 +1004,6 @@ export function TelegramMiniAppClient() {
             </div>
           )}
 
-          {/* TAB 3: POSTER STUDIO (ACTIVE MEMBERS ONLY) */}
-          {tab === "posters" && (
-            <div className="space-y-3.5">
-              {!isActiveMember ? (
-                <div className="rounded-2xl border border-amber-200 bg-white p-6 text-center">
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
-                    <Lock className="h-6 w-6" />
-                  </div>
-                  <h2 className="mt-3 font-serif text-lg font-bold text-zinc-900">
-                    Active Members Only
-                  </h2>
-                  <p className="mt-1.5 text-xs leading-relaxed text-zinc-600">
-                    AI Poster creation and Telegram `sendPhoto` sharing are exclusive to{" "}
-                    <strong>Active Members</strong> of CorporateConnections Cambodia. Your current
-                    tier is <strong>{effectiveMember.category}</strong>.
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <div className="rounded-2xl border border-zinc-200 bg-white p-3.5">
-                    <div className="flex items-center justify-between">
-                      <div className="text-xs font-bold text-zinc-900">
-                        1-Tap Executive Poster Generator
-                      </div>
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700">
-                        <ShieldCheck className="h-3 w-3" /> Active Unlocked
-                      </span>
-                    </div>
-                    <div className="mt-2.5 grid grid-cols-3 gap-1.5">
-                      <button
-                        type="button"
-                        disabled={generatingPoster}
-                        onClick={() =>
-                          handleGeneratePoster("Create a business spotlight poster for my company")
-                        }
-                        className="rounded-xl bg-zinc-900 py-2 text-[11px] font-bold text-white"
-                      >
-                        Spotlight
-                      </button>
-                      <button
-                        type="button"
-                        disabled={generatingPoster}
-                        onClick={() =>
-                          handleGeneratePoster("Create a poster looking for suppliers and partners")
-                        }
-                        className="rounded-xl bg-emerald-700 py-2 text-[11px] font-bold text-white"
-                      >
-                        Suppliers
-                      </button>
-                      <button
-                        type="button"
-                        disabled={generatingPoster}
-                        onClick={() =>
-                          handleGeneratePoster("Create an executive invitation poster for my friends")
-                        }
-                        className="rounded-xl bg-amber-600 py-2 text-[11px] font-bold text-white"
-                      >
-                        Invite Friend
-                      </button>
-                    </div>
-                  </div>
-
-                  {activePosterToShow && (
-                    <PosterCanvasCard
-                      key={activePosterToShow.id}
-                      poster={activePosterToShow}
-                      onShareTelegram={handleSharePoster}
-                      compact
-                    />
-                  )}
-                </>
-              )}
-            </div>
-          )}
-
           {/* TAB 4: CAMBODIA CHAPTER EVENTS */}
           {tab === "events" && (
             <div className="space-y-3">
@@ -845,9 +1128,9 @@ export function TelegramMiniAppClient() {
         {/* Native-Style Telegram Mini App Bottom Tab Bar */}
         <nav className="sticky bottom-0 z-30 grid grid-cols-5 border-t border-zinc-200 bg-white/95 px-1 py-2 backdrop-blur-md">
           {[
+            { id: "bot" as const, label: "AI Bot", icon: Bot },
             { id: "find" as const, label: "Find", icon: Search },
             { id: "opps" as const, label: "6 AM Opps", icon: Sunrise },
-            { id: "posters" as const, label: "Posters", icon: ImageIcon },
             { id: "events" as const, label: "Events", icon: Calendar },
             { id: "me" as const, label: activeAdmin ? "Admin" : "Me", icon: User },
           ].map((item) => {
