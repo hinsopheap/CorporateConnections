@@ -19,6 +19,7 @@ import {
   Bell,
   Calendar,
   LogIn,
+  Sunrise,
 } from "lucide-react";
 import {
   Administrator,
@@ -52,6 +53,7 @@ import {
   AuthLoginModal,
   ChapterEventsView,
 } from "./DealsAndEventsViews";
+import { OpportunitiesTrackerView } from "./OpportunitiesTrackerView";
 
 interface HydratedState extends StoreState {
   matches: SupplierCustomerMatch[];
@@ -241,6 +243,12 @@ export function UnifiedPlatformApp() {
     },
     { id: "directory", label: "Member Directory", icon: Users },
     { id: "matches", label: "Find Suppliers & Customers", icon: Handshake },
+    {
+      id: "opportunities",
+      label: "Business Opportunities",
+      icon: Sunrise,
+      badge: "6 AM AI",
+    },
     { id: "events", label: "Chapter Events", icon: Calendar },
     { id: "chatbot", label: "AI Chatbot & Posters", icon: Bot, badge: "Active Only" },
     { id: "messages", label: "Telegram Messages", icon: MessageSquare },
@@ -257,6 +265,12 @@ export function UnifiedPlatformApp() {
     },
     { id: "lead-discovery", label: "Lead Discovery", icon: Compass },
     { id: "admin-database", label: "Member DB & CSV", icon: Database },
+    {
+      id: "admin-opportunities",
+      label: "Business Opportunities",
+      icon: Sunrise,
+      badge: "6 AM Cron",
+    },
     { id: "admin-events", label: "Chapter Events", icon: Calendar },
     { id: "admin-telegram", label: "Outreach, Webhook & Cron", icon: Radio },
   ];
@@ -605,6 +619,26 @@ export function UnifiedPlatformApp() {
                   onSendTelegram={handleSendTelegram}
                 />
               )}
+              {memberTab === "opportunities" && (
+                <OpportunitiesTrackerView
+                  key={currentMember.id}
+                  opportunities={data.opportunities || []}
+                  members={data.members}
+                  currentMember={currentMember}
+                  subscription={data.opportunitySubscriptions?.[currentMember.id] || null}
+                  totalSubscribers={
+                    Object.values(data.opportunitySubscriptions || {}).filter((s) => s.enabled)
+                      .length
+                  }
+                  lastScanAt={data.lastOpportunityScanAt}
+                  isAdminMode={false}
+                  activeAdminId={activeAdmin.id}
+                  activeAdminName={activeAdmin.name}
+                  onSendTelegram={handleSendTelegram}
+                  onRefresh={fetchState}
+                  onToast={showToast}
+                />
+              )}
               {memberTab === "events" && (
                 <ChapterEventsView
                   events={data.events || []}
@@ -681,6 +715,25 @@ export function UnifiedPlatformApp() {
                   members={data.members}
                   activeAdminId={activeAdmin.id}
                   onSelectMember={(m) => setSelectedDrawerMemberId(m.id)}
+                  onRefresh={fetchState}
+                  onToast={showToast}
+                />
+              )}
+              {adminTab === "admin-opportunities" && (
+                <OpportunitiesTrackerView
+                  opportunities={data.opportunities || []}
+                  members={data.members}
+                  currentMember={currentMember}
+                  subscription={null}
+                  totalSubscribers={
+                    Object.values(data.opportunitySubscriptions || {}).filter((s) => s.enabled)
+                      .length
+                  }
+                  lastScanAt={data.lastOpportunityScanAt}
+                  isAdminMode={true}
+                  activeAdminId={activeAdmin.id}
+                  activeAdminName={activeAdmin.name}
+                  onSendTelegram={handleSendTelegram}
                   onRefresh={fetchState}
                   onToast={showToast}
                 />

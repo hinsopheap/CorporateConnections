@@ -182,6 +182,7 @@ export interface TelegramAlert {
     | "lead_imported"
     | "bot_access_blocked"
     | "poster_shared"
+    | "daily_opportunities_digest"
     | "admin_manual_alert";
   title: string;
   message: string;
@@ -245,6 +246,36 @@ export interface ChapterEvent {
   createdAt: string;
 }
 
+export type OpportunityType =
+  | "Government Tender"
+  | "Trade & Export"
+  | "Private RFP / B2B"
+  | "Investment & Grant"
+  | "Policy & Market Signal";
+
+export interface BusinessOpportunity {
+  id: string;
+  sector: Industry;
+  title: string;
+  brief: string;
+  opportunityType: OpportunityType;
+  province: string;
+  estimatedImpact: string;
+  deadline?: string;
+  sourceName: string;
+  sourceUrl: string;
+  aiRelevanceNote: string;
+  capturedAt: string;
+}
+
+export interface OpportunitySubscription {
+  memberId: string;
+  enabled: boolean;
+  sectors: Industry[];
+  channel: "Telegram & Dashboard" | "Dashboard Only";
+  updatedAt: string;
+}
+
 export interface StoreState {
   members: Member[];
   administrators: Administrator[];
@@ -257,4 +288,7 @@ export interface StoreState {
   telegramAlerts: TelegramAlert[];
   deals: DealRecord[];
   events: ChapterEvent[];
+  opportunities: BusinessOpportunity[];
+  opportunitySubscriptions: Record<string, OpportunitySubscription>;
+  lastOpportunityScanAt: string;
 }

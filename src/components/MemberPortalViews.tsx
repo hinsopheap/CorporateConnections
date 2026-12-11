@@ -170,11 +170,19 @@ export function MemberOverviewView({
               </button>
               <button
                 type="button"
+                onClick={() => onNavigate("opportunities")}
+                className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-xs font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15"
+              >
+                <TrendingUp className="h-4 w-4 text-[#FFD100]" />
+                Daily 6 AM Opportunities
+              </button>
+              <button
+                type="button"
                 onClick={() => onNavigate("matches")}
                 className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-xs font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15"
               >
                 <Handshake className="h-4 w-4 text-emerald-300" />
-                View My Matches ({myMatches.length})
+                Find Suppliers &amp; Customers
               </button>
               <button
                 type="button"

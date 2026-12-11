@@ -1189,4 +1189,183 @@ export const INITIAL_STORE_STATE: StoreState = {
       createdAt: "2026-12-03T04:00:00Z",
     },
   ],
+  lastOpportunityScanAt: "2026-12-11T23:00:00Z",
+  opportunitySubscriptions: {
+    "mem-01": {
+      memberId: "mem-01",
+      enabled: true,
+      sectors: ["Logistics", "Agriculture", "Manufacturing"],
+      channel: "Telegram & Dashboard",
+      updatedAt: "2026-12-11T00:00:00Z",
+    },
+    "mem-03": {
+      memberId: "mem-03",
+      enabled: true,
+      sectors: ["Technology", "Professional Services"],
+      channel: "Telegram & Dashboard",
+      updatedAt: "2026-12-11T00:00:00Z",
+    },
+    "mem-06": {
+      memberId: "mem-06",
+      enabled: true,
+      sectors: ["Professional Services", "Finance"],
+      channel: "Telegram & Dashboard",
+      updatedAt: "2026-12-11T00:00:00Z",
+    },
+  },
+  opportunities: [
+    {
+      id: "opp-01",
+      sector: "Logistics",
+      title: "Sihanoukville Port Deep-Sea Terminal & Cold-Chain Customs Fast-Track",
+      brief:
+        "New container terminal expansion and automated perishable customs lanes are opening contracted cold-chain drayage and bonded warehousing demand along the Phnom Penh–Sihanoukville corridor.",
+      opportunityType: "Government Tender",
+      province: "Sihanoukville & Phnom Penh",
+      estimatedImpact: "High B2B Freight Volume • 2026–2027",
+      deadline: "Rolling Q1 Pre-Qualification",
+      sourceName: "Council for the Development of Cambodia (CDC)",
+      sourceUrl: "https://cdc.gov.kh/",
+      aiRelevanceNote:
+        "Strong direct fit for Mekong Logistics & agricultural export partners requiring port cold-chain clearances.",
+      capturedAt: "2026-12-11T23:00:00Z",
+    },
+    {
+      id: "opp-02",
+      sector: "Technology",
+      title: "Cambodia Digital Economy SME Cloud ERP, Bookkeeping & AI Adoption Drive",
+      brief:
+        "MISTI and Techo Startup Center initiatives are accelerating digital bookkeeping, KHQR B2B invoicing, and AI workflow automation across mid-market Cambodian factories, supermarkets, and distributors.",
+      opportunityType: "Investment & Grant",
+      province: "Phnom Penh",
+      estimatedImpact: "Strong Enterprise SaaS & AI Demand",
+      deadline: "Open Application Window",
+      sourceName: "Ministry of Industry, Science, Technology & Innovation (MISTI)",
+      sourceUrl: "https://www.misti.gov.kh/",
+      aiRelevanceNote:
+        "Direct opportunity for Lotus Digital Solutions & Sovann Fintech to pitch ERP, bookkeeping & AI automation packages.",
+      capturedAt: "2026-12-11T23:00:00Z",
+    },
+    {
+      id: "opp-03",
+      sector: "Professional Services",
+      title: "2026 GDT E-Filing, Transfer Pricing & SME Tax Compliance Advisory Wave",
+      brief:
+        "Updated General Department of Taxation digital reporting requirements have surged demand among Cambodian tech, logistics, and export companies for monthly bookkeeping, tax health-checks, and GDT compliance retainers.",
+      opportunityType: "Policy & Market Signal",
+      province: "Nationwide Cambodia",
+      estimatedImpact: "Recurring Monthly Retainer Demand",
+      sourceName: "General Department of Taxation Cambodia (GDT)",
+      sourceUrl: "https://www.tax.gov.kh/",
+      aiRelevanceNote:
+        "Ideal lead trigger for Bayon Capital & Legal Advisory to offer tax consultation & bookkeeping bundles to CC Cambodia members.",
+      capturedAt: "2026-12-11T23:00:00Z",
+    },
+    {
+      id: "opp-04",
+      sector: "Construction",
+      title: "Industrial Rooftop Solar EPC & Green Factory Certification Incentives",
+      brief:
+        "EDC rooftop solar policy updates and EU buyer ESG mandates are prompting Cambodian garment factories, cold-storage warehouses, and Koh Pich commercial buildings to tender 200kW–1MW rooftop solar EPC projects.",
+      opportunityType: "Private RFP / B2B",
+      province: "Phnom Penh & Kandal",
+      estimatedImpact: "$150K–$800K Per EPC Installation",
+      sourceName: "EuroCham Cambodia — Green Business Committee",
+      sourceUrl: "https://www.eurocham-cambodia.org/",
+      aiRelevanceNote:
+        "High-value EPC pipeline for Angkor Build & Solar Engineering across member warehouses and manufacturing plants.",
+      capturedAt: "2026-12-11T23:00:00Z",
+    },
+    {
+      id: "opp-05",
+      sector: "Agriculture",
+      title: "EU, Korea & Japan Specialty Agri-Export Buyer Missions (Pepper, Cashew, Rice)",
+      brief:
+        "Ministry of Commerce trade promotion programs are connecting GI Kampot pepper, processed Cambodian cashews, and fragrant Phka Rumduol rice exporters with European & East Asian specialty distributors.",
+      opportunityType: "Trade & Export",
+      province: "Kampot & Battambang",
+      estimatedImpact: "Direct Export Offtake Contracts",
+      deadline: "Q1 Export Delegation Sign-up",
+      sourceName: "Ministry of Commerce Cambodia (MoC)",
+      sourceUrl: "https://www.moc.gov.kh/",
+      aiRelevanceNote:
+        "Directly benefits Kampot Harvest Exports, Battambang Rice & Grain Mills, and Tonle Agro Exports.",
+      capturedAt: "2026-12-11T23:00:00Z",
+    },
+    {
+      id: "opp-06",
+      sector: "Manufacturing",
+      title: "Eco-Certified Export Packaging & Food-Grade Carton Substitution Demand",
+      brief:
+        "Cambodia's growing agro-processing and F&B export sectors are shifting from imported cartons to domestic ISO-certified corrugated boxes, recyclable pouches, and retail gift packaging to cut lead times.",
+      opportunityType: "Private RFP / B2B",
+      province: "Kandal & Phnom Penh",
+      estimatedImpact: "Annual Multi-Container Supply Contracts",
+      sourceName: "B2B Cambodia — Manufacturing & Trade Desk",
+      sourceUrl: "https://www.b2b-cambodia.com/",
+      aiRelevanceNote:
+        "Strong B2B match for KhmerPack Industrial Printing & Packaging supplying agricultural & F&B exporters.",
+      capturedAt: "2026-12-11T23:00:00Z",
+    },
+    {
+      id: "opp-07",
+      sector: "Retail",
+      title: "Made-in-Cambodia Premium Grocery & Corporate Hamper Retail Expansion",
+      brief:
+        "Rising urban middle-class and expat demand in Phnom Penh and Siem Reap is creating high-margin shelf space for local organic produce, specialty sauces, and co-branded corporate holiday hampers.",
+      opportunityType: "Policy & Market Signal",
+      province: "Phnom Penh & Siem Reap",
+      estimatedImpact: "Higher Local Margin & Private-Label Growth",
+      sourceName: "Khmer Times — Business & Retail",
+      sourceUrl: "https://www.khmertimeskh.com/category/business/",
+      aiRelevanceNote:
+        "Actionable sourcing opportunity for Chaktomuk Fresh Supermarkets to onboard CC Cambodia F&B brands.",
+      capturedAt: "2026-12-11T23:00:00Z",
+    },
+    {
+      id: "opp-08",
+      sector: "Food & Beverage",
+      title: "Regional Executive Summits & MICE Corporate Catering Procurement",
+      brief:
+        "ASEAN business forums, chamber galas, and corporate retreats returning to Phnom Penh and Siem Reap are driving multi-event procurement for premium Cambodian catering and gourmet gift boxes.",
+      opportunityType: "Private RFP / B2B",
+      province: "Siem Reap & Phnom Penh",
+      estimatedImpact: "Recurring Corporate Event Contracts",
+      sourceName: "Cambodia Chamber of Commerce (CCC)",
+      sourceUrl: "https://www.ccc.org.kh/",
+      aiRelevanceNote:
+        "Direct contract opportunity for Kulen Artisan Food & Catering Group across chamber & executive events.",
+      capturedAt: "2026-12-11T23:00:00Z",
+    },
+    {
+      id: "opp-09",
+      sector: "Hospitality",
+      title: "Siem Reap Angkor International Airport Direct-Flight Luxury MICE Surge",
+      brief:
+        "Expanded regional flight connectivity into Siem Reap and coastal Sihanoukville/Koh Rong is lifting corporate offsite retreats, boutique resort buyouts, and VIP island charter bookings.",
+      opportunityType: "Trade & Export",
+      province: "Siem Reap & Sihanoukville",
+      estimatedImpact: "High-Yield Corporate Retreat Bookings",
+      sourceName: "Phnom Penh Post — Business & Tourism",
+      sourceUrl: "https://www.phnompenhpost.com/business",
+      aiRelevanceNote:
+        "Strong booking tailwind for Emerald Hospitality & Boutique Resorts and Koh Rong Marine Charters.",
+      capturedAt: "2026-12-11T23:00:00Z",
+    },
+    {
+      id: "opp-10",
+      sector: "Healthcare",
+      title: "Enterprise Executive Wellness & Annual Corporate Health Screening Packages",
+      brief:
+        "Banks, logistics operators, and multinational offices in Phnom Penh are expanding annual executive diagnostic screening and preventive wellness benefits for management teams.",
+      opportunityType: "Private RFP / B2B",
+      province: "Phnom Penh",
+      estimatedImpact: "Annual B2B Employer Contracts",
+      sourceName: "Asian Development Bank (ADB) — Cambodia Private Sector",
+      sourceUrl: "https://www.adb.org/countries/cambodia/main",
+      aiRelevanceNote:
+        "Strong corporate B2B angle for Phnom Penh MedCore Diagnostics targeting CC Cambodia member companies.",
+      capturedAt: "2026-12-11T23:00:00Z",
+    },
+  ],
 };

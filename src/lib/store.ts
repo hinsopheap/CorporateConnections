@@ -36,6 +36,17 @@ export function readStore(): StoreState {
         if (!Array.isArray(parsed.events)) {
           parsed.events = JSON.parse(JSON.stringify(INITIAL_STORE_STATE.events));
         }
+        if (!Array.isArray(parsed.opportunities)) {
+          parsed.opportunities = JSON.parse(JSON.stringify(INITIAL_STORE_STATE.opportunities));
+        }
+        if (!parsed.opportunitySubscriptions || typeof parsed.opportunitySubscriptions !== "object") {
+          parsed.opportunitySubscriptions = JSON.parse(
+            JSON.stringify(INITIAL_STORE_STATE.opportunitySubscriptions)
+          );
+        }
+        if (!parsed.lastOpportunityScanAt) {
+          parsed.lastOpportunityScanAt = INITIAL_STORE_STATE.lastOpportunityScanAt;
+        }
         globalForStore.__ccCambodiaStore = parsed;
         return parsed;
       }
