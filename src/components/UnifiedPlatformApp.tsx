@@ -17,7 +17,6 @@ import {
   CheckCircle2,
   Send,
   Bell,
-  DollarSign,
   Calendar,
   LogIn,
 } from "lucide-react";
@@ -52,7 +51,6 @@ import {
 import {
   AuthLoginModal,
   ChapterEventsView,
-  DealsPipelineView,
 } from "./DealsAndEventsViews";
 
 interface HydratedState extends StoreState {
@@ -215,56 +213,6 @@ export function UnifiedPlatformApp() {
     showToast(`PNG Poster sent via Telegram sendPhoto to ${targetLabel}!`);
   };
 
-  const handleTrackDealFromMatch = async (match: SupplierCustomerMatch) => {
-    const res = await fetch("/api/deals", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: `${match.matchedOfferings[0] || "B2B Supply Partnership"} (${match.supplierCompany.split(" ")[0]} → ${match.customerCompany.split(" ")[0]})`,
-        supplierId: match.supplierId,
-        customerId: match.customerId,
-        stage: "Intro Sent",
-        valueUsd: 50000,
-        notes: match.rationale,
-        referredBy: mode === "admin" ? activeAdmin.name : currentMember.contactPerson,
-      }),
-    });
-    if (res.ok) {
-      await fetchState();
-      showToast("Added match to Deal & ROI Tracker ($50,000 est.)!");
-      if (mode === "member") setMemberTab("deals");
-      else setAdminTab("admin-deals");
-    }
-  };
-
-  const handleTrackPartnerDeal = async (
-    targetMember: Member,
-    targetRole: "supplier" | "customer",
-    topic: string
-  ) => {
-    const supplierId = targetRole === "supplier" ? targetMember.id : currentMember.id;
-    const customerId = targetRole === "supplier" ? currentMember.id : targetMember.id;
-    const cleanTopic = topic.replace(/^(Supplies|Actively Needs|Sector|Overview|Seeking|Profile):\s*/i, "");
-    const res = await fetch("/api/deals", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: `${cleanTopic.slice(0, 60)} (${targetMember.companyName.split(" ")[0]})`,
-        supplierId,
-        customerId,
-        stage: "Intro Sent",
-        valueUsd: 40000,
-        notes: `Matched via Supplier & Customer Finder (${targetRole} search).`,
-        referredBy: currentMember.contactPerson,
-      }),
-    });
-    if (res.ok) {
-      await fetchState();
-      showToast(`Deal logged with ${targetMember.companyName} in Deals & ROI ($)!`);
-      setMemberTab("deals");
-    }
-  };
-
   const handleImportLead = async (leadId: string) => {
     const res = await fetch("/api/leads", {
       method: "POST",
@@ -293,7 +241,6 @@ export function UnifiedPlatformApp() {
     },
     { id: "directory", label: "Member Directory", icon: Users },
     { id: "matches", label: "Find Suppliers & Customers", icon: Handshake },
-    { id: "deals", label: "Deals & ROI ($)", icon: DollarSign },
     { id: "events", label: "Chapter Events", icon: Calendar },
     { id: "chatbot", label: "AI Chatbot & Posters", icon: Bot, badge: "Active Only" },
     { id: "messages", label: "Telegram Messages", icon: MessageSquare },
@@ -310,7 +257,6 @@ export function UnifiedPlatformApp() {
     },
     { id: "lead-discovery", label: "Lead Discovery", icon: Compass },
     { id: "admin-database", label: "Member DB & CSV", icon: Database },
-    { id: "admin-deals", label: "Deals & ROI ($)", icon: DollarSign },
     { id: "admin-events", label: "Chapter Events", icon: Calendar },
     { id: "admin-telegram", label: "Outreach, Webhook & Cron", icon: Radio },
   ];
@@ -657,17 +603,6 @@ export function UnifiedPlatformApp() {
                   matches={data.matches}
                   onSelectMember={(m) => setSelectedDrawerMemberId(m.id)}
                   onSendTelegram={handleSendTelegram}
-                  onTrackDeal={handleTrackDealFromMatch}
-                  onTrackPartnerDeal={handleTrackPartnerDeal}
-                />
-              )}
-              {memberTab === "deals" && (
-                <DealsPipelineView
-                  deals={data.deals || []}
-                  members={data.members}
-                  currentActorName={currentMember.contactPerson}
-                  onRefresh={fetchState}
-                  onToast={showToast}
                 />
               )}
               {memberTab === "events" && (
@@ -746,15 +681,6 @@ export function UnifiedPlatformApp() {
                   members={data.members}
                   activeAdminId={activeAdmin.id}
                   onSelectMember={(m) => setSelectedDrawerMemberId(m.id)}
-                  onRefresh={fetchState}
-                  onToast={showToast}
-                />
-              )}
-              {adminTab === "admin-deals" && (
-                <DealsPipelineView
-                  deals={data.deals || []}
-                  members={data.members}
-                  currentActorName={activeAdmin.name}
                   onRefresh={fetchState}
                   onToast={showToast}
                 />

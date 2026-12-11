@@ -692,8 +692,6 @@ export function MatchmakerView({
   matches,
   onSelectMember,
   onSendTelegram,
-  onTrackDeal,
-  onTrackPartnerDeal,
 }: {
   currentMember: Member;
   members: Member[];
@@ -704,12 +702,6 @@ export function MatchmakerView({
     handle: string,
     message: string,
     channelType?: "Individual" | "Group" | "Channel"
-  ) => Promise<void>;
-  onTrackDeal?: (match: SupplierCustomerMatch) => Promise<void>;
-  onTrackPartnerDeal?: (
-    targetMember: Member,
-    targetRole: "supplier" | "customer",
-    topic: string
   ) => Promise<void>;
 }) {
   const [finderMode, setFinderMode] = useState<"suppliers" | "customers" | "pairs">("suppliers");
@@ -1100,42 +1092,25 @@ export function MatchmakerView({
                     >
                       View Profile
                     </button>
-                    <div className="flex flex-wrap gap-2">
-                      {onTrackPartnerDeal && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onTrackPartnerDeal(
-                              m,
-                              roleKey,
-                              search.trim() || matchedOn[0] || m.industry
-                            )
-                          }
-                          className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
-                        >
-                          + Track Deal ($)
-                        </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handlePartnerIntro(m, roleKey, matchedOn[0] || m.industry)
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
+                    >
+                      {isSent ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-400" />
+                          Sent on Telegram
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-3.5 w-3.5" />
+                          {finderMode === "suppliers" ? "Request Quote" : "Pitch on Telegram"}
+                        </>
                       )}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handlePartnerIntro(m, roleKey, matchedOn[0] || m.industry)
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
-                      >
-                        {isSent ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-emerald-400" />
-                            Sent on Telegram
-                          </>
-                        ) : (
-                          <>
-                            <Send className="h-3.5 w-3.5" />
-                            {finderMode === "suppliers" ? "Request Quote" : "Pitch on Telegram"}
-                          </>
-                        )}
-                      </button>
-                    </div>
+                    </button>
                   </div>
                 </div>
               );
@@ -1249,34 +1224,23 @@ export function MatchmakerView({
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
                   <CategoryBadge category={m.supplierCategory} size="xs" />
-                  <div className="flex flex-wrap gap-2">
-                    {onTrackDeal && (
-                      <button
-                        type="button"
-                        onClick={() => onTrackDeal(m)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
-                      >
-                        + Track Deal ($)
-                      </button>
+                  <button
+                    type="button"
+                    onClick={() => handleIntro(m)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800"
+                  >
+                    {sentIds[m.id] ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        Telegram Intro Sent
+                      </>
+                    ) : (
+                      <>
+                        <Send className="h-3.5 w-3.5" />
+                        Introduce via Telegram
+                      </>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => handleIntro(m)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800"
-                    >
-                      {sentIds[m.id] ? (
-                        <>
-                          <Check className="h-3.5 w-3.5 text-emerald-400" />
-                          Telegram Intro Sent
-                        </>
-                      ) : (
-                        <>
-                          <Send className="h-3.5 w-3.5" />
-                          Introduce via Telegram
-                        </>
-                      )}
-                    </button>
-                  </div>
+                  </button>
                 </div>
               </div>
             );
