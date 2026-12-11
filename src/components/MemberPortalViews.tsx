@@ -28,6 +28,7 @@ import {
   SupplierCustomerMatch,
   TelegramAlert,
 } from "@/lib/types";
+import { matchesPairQuery, searchMembersByRole } from "@/lib/matching";
 import { CAMBODIA_CITIES } from "@/lib/seed-data";
 import { CategoryBadge, SourceBadge } from "./CategoryBadge";
 import { PosterCanvasCard } from "./PosterCanvasCard";
@@ -692,6 +693,7 @@ export function MatchmakerView({
   onSelectMember,
   onSendTelegram,
   onTrackDeal,
+  onTrackPartnerDeal,
 }: {
   currentMember: Member;
   members: Member[];
@@ -704,11 +706,63 @@ export function MatchmakerView({
     channelType?: "Individual" | "Group" | "Channel"
   ) => Promise<void>;
   onTrackDeal?: (match: SupplierCustomerMatch) => Promise<void>;
+  onTrackPartnerDeal?: (
+    targetMember: Member,
+    targetRole: "supplier" | "customer",
+    topic: string
+  ) => Promise<void>;
 }) {
+  const [finderMode, setFinderMode] = useState<"suppliers" | "customers" | "pairs">("suppliers");
   const [scope, setScope] = useState<"all" | "mine">("all");
+  const [categoryFilter, setCategoryFilter] = useState<"All" | MemberCategory>("All");
   const [search, setSearch] = useState("");
   const [sentIds, setSentIds] = useState<Record<string, boolean>>({});
+  const [broadcastSent, setBroadcastSent] = useState(false);
 
+  const otherMembers = members.filter((m) => {
+    if (m.id === currentMember.id) return false;
+    if (categoryFilter !== "All" && m.category !== categoryFilter) return false;
+    return true;
+  });
+
+  // Mode 1 & 2: Find Suppliers (Buy) or Find Customers (Sell) with fuzzy typo + synonym matching
+  const effectiveQuery =
+    search.trim() ||
+    (finderMode === "suppliers"
+      ? currentMember.supplierNeeds.join(" ")
+      : currentMember.productsServices.join(" "));
+
+  const partnerResults =
+    finderMode === "pairs"
+      ? []
+      : search.trim()
+        ? searchMembersByRole(
+            otherMembers,
+            search.trim(),
+            finderMode === "suppliers" ? "supplier" : "customer"
+          )
+        : effectiveQuery
+          ? searchMembersByRole(
+              otherMembers,
+              effectiveQuery,
+              finderMode === "suppliers" ? "supplier" : "customer"
+            )
+          : otherMembers.map((m) => ({
+              member: m,
+              score: 10,
+              matchPercent: 75,
+              matchedOn:
+                finderMode === "suppliers"
+                  ? m.productsServices.slice(0, 2).map((s) => `Supplies: ${s}`)
+                  : m.supplierNeeds.slice(0, 2).map((n) => `Actively Needs: ${n}`),
+              correctedTerms: [],
+            }));
+
+  const correctedTerms = Array.from(
+    new Set(partnerResults.flatMap((r) => r.correctedTerms))
+  );
+
+  // Mode 3: AI Pairwise Matches (also fuzzy + synonym aware!)
   const visibleMatches = matches.filter((m) => {
     if (
       scope === "mine" &&
@@ -717,13 +771,14 @@ export function MatchmakerView({
     ) {
       return false;
     }
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      return `${m.supplierCompany} ${m.customerCompany} ${m.rationale} ${m.supplierIndustry} ${m.customerIndustry}`
-        .toLowerCase()
-        .includes(q);
+    if (
+      categoryFilter !== "All" &&
+      m.supplierCategory !== categoryFilter &&
+      m.customerCategory !== categoryFilter
+    ) {
+      return false;
     }
-    return true;
+    return matchesPairQuery(m, search);
   });
 
   const handleIntro = async (match: SupplierCustomerMatch) => {
@@ -736,144 +791,498 @@ export function MatchmakerView({
     setSentIds((prev) => ({ ...prev, [match.id]: true }));
   };
 
+  const handlePartnerIntro = async (target: Member, role: "supplier" | "customer", reason: string) => {
+    const msg =
+      role === "supplier"
+        ? `Hi ${target.contactPerson} (${target.telegramHandle}), I found ${target.companyName} in CorporateConnections Cambodia while searching for suppliers (${search.trim() || reason}). I am ${currentMember.contactPerson} from ${currentMember.companyName} — could we discuss your services?`
+        : `Hi ${target.contactPerson} (${target.telegramHandle}), I saw ${target.companyName} has a need matching our offerings (${search.trim() || currentMember.productsServices[0] || "B2B services"}). I am ${currentMember.contactPerson} from ${currentMember.companyName} via CorporateConnections Cambodia — would love to share how we can help!`;
+    await onSendTelegram(
+      `${target.contactPerson} (${target.companyName})`,
+      target.telegramHandle,
+      msg,
+      "Individual"
+    );
+    setSentIds((prev) => ({ ...prev, [`${role}-${target.id}`]: true }));
+  };
+
+  const supplierChips = [
+    "Tax consultation service",
+    "Bookkeeping & accounting",
+    "Digital & AI solutions",
+    "Cold-chain logistics",
+    "Solar rooftop power",
+    "Export packaging",
+  ];
+
+  const customerChips = [
+    "Digital solutions",
+    "AI solutions & automation",
+    "Bookkeeping & ERP software",
+    "Tax consultation & legal",
+    "Cold-chain freight",
+    "Solar rooftop EPC",
+  ];
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="space-y-5">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="font-serif text-2xl font-bold text-zinc-900">
-            AI Customer–Supplier Matchmaker & Product Hub
+            Find Suppliers, Customers &amp; AI Matches
           </h1>
           <p className="text-xs text-zinc-500">
-            Matches what members supply with what other members actively need to purchase
+            Search Cambodia members by what you need to <strong>buy (Suppliers)</strong> or who
+            needs what you <strong>sell (Customers)</strong> — with typo tolerance &amp; B2B
+            synonym matching.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-xl border border-zinc-200 bg-white p-1 text-xs">
-            <button
-              type="button"
-              onClick={() => setScope("all")}
-              className={`rounded-lg px-3 py-1.5 font-semibold ${
-                scope === "all" ? "bg-zinc-900 text-white" : "text-zinc-600"
-              }`}
-            >
-              All Network ({matches.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setScope("mine")}
-              className={`rounded-lg px-3 py-1.5 font-semibold ${
-                scope === "mine" ? "bg-zinc-900 text-white" : "text-zinc-600"
-              }`}
-            >
-              For {currentMember.companyName.split(" ")[0]}
-            </button>
-          </div>
+        {/* 3 Clear Finder Modes */}
+        <div className="inline-flex flex-wrap rounded-xl border border-zinc-200 bg-white p-1 text-xs shadow-2xs">
+          <button
+            type="button"
+            onClick={() => {
+              setFinderMode("suppliers");
+              setBroadcastSent(false);
+            }}
+            className={`rounded-lg px-3.5 py-2 font-bold transition ${
+              finderMode === "suppliers"
+                ? "bg-emerald-700 text-white"
+                : "text-zinc-600 hover:text-zinc-900"
+            }`}
+          >
+            Find Suppliers (Buy)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setFinderMode("customers");
+              setBroadcastSent(false);
+            }}
+            className={`rounded-lg px-3.5 py-2 font-bold transition ${
+              finderMode === "customers"
+                ? "bg-amber-600 text-white"
+                : "text-zinc-600 hover:text-zinc-900"
+            }`}
+          >
+            Find Customers (Sell)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setFinderMode("pairs");
+              setBroadcastSent(false);
+            }}
+            className={`rounded-lg px-3.5 py-2 font-bold transition ${
+              finderMode === "pairs"
+                ? "bg-zinc-900 text-[#FFD100]"
+                : "text-zinc-600 hover:text-zinc-900"
+            }`}
+          >
+            AI Auto-Matches ({matches.length})
+          </button>
         </div>
       </div>
 
-      <div className="relative">
-        <Search className="pointer-events-none absolute top-2.5 left-3.5 h-4 w-4 text-zinc-400" />
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Filter matches by industry, offering, or company (e.g. solar, cold-chain, packaging, pepper)…"
-          className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pr-4 pl-10 text-xs focus:border-zinc-900 focus:outline-none"
-        />
+      {/* Smart Search Bar + Filters + Quick Chips */}
+      <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xs">
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute top-2.5 left-3.5 h-4 w-4 text-zinc-400" />
+            <input
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setBroadcastSent(false);
+              }}
+              placeholder={
+                finderMode === "suppliers"
+                  ? 'What supplier do you need? e.g. "Tax consultation", "Bookkeeping", "Solar rooftop", "Packaging"…'
+                  : finderMode === "customers"
+                    ? 'What solution do you sell? e.g. "Digital solutions", "Bookkeeping", "AI solutions", "Cold-chain"…'
+                    : 'Filter Supplier → Customer pairs e.g. "Digital solution", "Tax", "Logistics", "Solar"…'
+              }
+              className="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2.5 pr-4 pl-10 text-xs text-zinc-900 focus:border-zinc-900 focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value as "All" | MemberCategory)}
+            className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-semibold text-zinc-800"
+          >
+            <option value="All">All Categories</option>
+            <option value="Active Member">Active Members Only</option>
+            <option value="Prospective Member">Prospective Members</option>
+            <option value="Lead Member">Lead Members</option>
+          </select>
+
+          {finderMode === "pairs" ? (
+            <div className="inline-flex rounded-xl border border-zinc-200 bg-zinc-50 p-1 text-xs">
+              <button
+                type="button"
+                onClick={() => setScope("all")}
+                className={`rounded-lg px-3 py-1 font-semibold ${
+                  scope === "all" ? "bg-zinc-900 text-white" : "text-zinc-600"
+                }`}
+              >
+                All Network
+              </button>
+              <button
+                type="button"
+                onClick={() => setScope("mine")}
+                className={`rounded-lg px-3 py-1 font-semibold ${
+                  scope === "mine" ? "bg-zinc-900 text-white" : "text-zinc-600"
+                }`}
+              >
+                For {currentMember.companyName.split(" ")[0]}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100"
+              title="Match using your company's profile"
+            >
+              Match My Profile
+            </button>
+          )}
+        </div>
+
+        {/* Example Search Chips */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-semibold text-zinc-400">
+            {finderMode === "suppliers"
+              ? "Popular supplier searches:"
+              : finderMode === "customers"
+                ? "Find buyers needing:"
+                : "Filter pairs:"}
+          </span>
+          {(finderMode === "customers" ? customerChips : supplierChips).map((chip) => (
+            <button
+              key={chip}
+              type="button"
+              onClick={() => setSearch(chip)}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                search.toLowerCase() === chip.toLowerCase()
+                  ? "bg-zinc-900 text-white"
+                  : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
+              }`}
+            >
+              {chip}
+            </button>
+          ))}
+        </div>
+
+        {/* Smart Context / Typo Correction Banner */}
+        {finderMode !== "pairs" && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 text-[11px] text-zinc-500">
+            <div>
+              {search.trim() ? (
+                <>
+                  Showing <strong>{partnerResults.length}</strong>{" "}
+                  {finderMode === "suppliers" ? "supplier(s)" : "potential customer(s)"} matching{" "}
+                  <span className="font-semibold text-zinc-900">&ldquo;{search.trim()}&rdquo;</span>
+                </>
+              ) : (
+                <>
+                  Auto-matched for <strong>{currentMember.companyName}</strong> based on your{" "}
+                  {finderMode === "suppliers" ? "Supplier Needs" : "Products & Services"} (
+                  <strong>{partnerResults.length}</strong> results)
+                </>
+              )}
+            </div>
+            {correctedTerms.length > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+                <Sparkles className="h-3 w-3" /> Smart typo match: {correctedTerms.join(", ")}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {visibleMatches.map((m) => {
-          const supplierObj = members.find((x) => x.id === m.supplierId);
-          const customerObj = members.find((x) => x.id === m.customerId);
-          return (
-            <div
-              key={m.id}
-              className="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 ring-1 ring-emerald-600/20">
-                    <Handshake className="h-3.5 w-3.5" />
-                    {m.score}% Synergy Score
-                  </span>
-                  <span className="text-[11px] font-medium text-zinc-500">
-                    {m.supplierIndustry} → {m.customerIndustry}
-                  </span>
-                </div>
+      {/* MODE 1 & 2 RESULTS: SUPPLIERS OR CUSTOMERS */}
+      {finderMode !== "pairs" ? (
+        partnerResults.length > 0 ? (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {partnerResults.map(({ member: m, matchPercent, matchedOn }) => {
+              const roleKey = finderMode === "suppliers" ? "supplier" : "customer";
+              const isSent = sentIds[`${roleKey}-${m.id}`];
+              return (
+                <div
+                  key={m.id}
+                  className="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs transition hover:border-zinc-300"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                            finderMode === "suppliers"
+                              ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/20"
+                              : "bg-amber-50 text-amber-800 ring-1 ring-amber-600/20"
+                          }`}
+                        >
+                          {matchPercent}% {finderMode === "suppliers" ? "Supplier Fit" : "Customer Fit"}
+                        </span>
+                        <CategoryBadge category={m.category} size="xs" />
+                      </div>
+                      <span className="text-[11px] font-medium text-zinc-500">
+                        {m.industry} • {m.city}
+                      </span>
+                    </div>
 
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div
-                    onClick={() => supplierObj && onSelectMember(supplierObj)}
-                    className="cursor-pointer rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-3 transition hover:bg-emerald-50"
-                  >
-                    <div className="text-[10px] font-bold tracking-wider text-emerald-700 uppercase">
-                      Supplier
+                    <div
+                      onClick={() => onSelectMember(m)}
+                      className="mt-3 cursor-pointer"
+                    >
+                      <h3 className="text-base font-bold text-zinc-900 hover:text-emerald-800">
+                        {m.companyName}
+                      </h3>
+                      <p className="text-xs text-zinc-600">
+                        {m.contactPerson} • {m.roleTitle} •{" "}
+                        <span className="font-semibold text-sky-700">{m.telegramHandle}</span>
+                      </p>
                     </div>
-                    <div className="mt-1 text-xs font-bold text-zinc-900">{m.supplierCompany}</div>
-                    <div className="text-[11px] text-zinc-600">
-                      {m.supplierContact} ({m.supplierTelegram})
+
+                    {/* Why They Match Box */}
+                    <div
+                      className={`mt-3 rounded-xl border p-3 text-xs ${
+                        finderMode === "suppliers"
+                          ? "border-emerald-200/80 bg-emerald-50/40"
+                          : "border-amber-200/80 bg-amber-50/40"
+                      }`}
+                    >
+                      <div
+                        className={`text-[10px] font-bold tracking-wider uppercase ${
+                          finderMode === "suppliers" ? "text-emerald-800" : "text-amber-800"
+                        }`}
+                      >
+                        {finderMode === "suppliers"
+                          ? "Why This Supplier Matches"
+                          : "Why This Company Needs Your Solution"}
+                      </div>
+                      <ul className="mt-1.5 space-y-1 text-zinc-800">
+                        {matchedOn.map((reason, i) => (
+                          <li key={i} className="flex items-start gap-1.5 text-[11px] font-medium">
+                            <span
+                              className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${
+                                finderMode === "suppliers" ? "bg-emerald-600" : "bg-amber-600"
+                              }`}
+                            />
+                            {reason}
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                    <div className="mt-2 text-[11px] font-medium text-emerald-900">
-                      Supplies: {m.matchedOfferings.join(", ")}
+
+                    {/* Secondary Info */}
+                    <div className="mt-3 text-[11px] text-zinc-500">
+                      {finderMode === "suppliers" ? (
+                        <span>
+                          <strong>Also supplies:</strong>{" "}
+                          {m.productsServices.slice(0, 3).join(" • ") || m.bio}
+                        </span>
+                      ) : (
+                        <span>
+                          <strong>Their business:</strong> {m.bio}
+                        </span>
+                      )}
                     </div>
                   </div>
 
-                  <div
-                    onClick={() => customerObj && onSelectMember(customerObj)}
-                    className="cursor-pointer rounded-xl border border-amber-200/70 bg-amber-50/40 p-3 transition hover:bg-amber-50"
-                  >
-                    <div className="text-[10px] font-bold tracking-wider text-amber-800 uppercase">
-                      Customer / Buyer
-                    </div>
-                    <div className="mt-1 text-xs font-bold text-zinc-900">{m.customerCompany}</div>
-                    <div className="text-[11px] text-zinc-600">
-                      {m.customerContact} ({m.customerTelegram})
-                    </div>
-                    <div className="mt-2 text-[11px] font-medium text-amber-900">
-                      Needs: {m.matchedNeeds.join(", ")}
-                    </div>
-                  </div>
-                </div>
-
-                <p className="mt-3 text-xs leading-relaxed text-zinc-600">{m.rationale}</p>
-              </div>
-
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
-                <CategoryBadge category={m.supplierCategory} size="xs" />
-                <div className="flex flex-wrap gap-2">
-                  {onTrackDeal && (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
                     <button
                       type="button"
-                      onClick={() => onTrackDeal(m)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                      onClick={() => onSelectMember(m)}
+                      className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
                     >
-                      + Track Deal ($)
+                      View Profile
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => handleIntro(m)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800"
-                  >
-                    {sentIds[m.id] ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-400" />
-                        Telegram Intro Sent
-                      </>
-                    ) : (
-                      <>
-                        <Send className="h-3.5 w-3.5" />
-                        Introduce via Telegram
-                      </>
+                    <div className="flex flex-wrap gap-2">
+                      {onTrackPartnerDeal && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onTrackPartnerDeal(
+                              m,
+                              roleKey,
+                              search.trim() || matchedOn[0] || m.industry
+                            )
+                          }
+                          className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                        >
+                          + Track Deal ($)
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handlePartnerIntro(m, roleKey, matchedOn[0] || m.industry)
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
+                      >
+                        {isSent ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-emerald-400" />
+                            Sent on Telegram
+                          </>
+                        ) : (
+                          <>
+                            <Send className="h-3.5 w-3.5" />
+                            {finderMode === "suppliers" ? "Request Quote" : "Pitch on Telegram"}
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          /* Helpful Zero-Result Fallback with 1-Click Deal Room Broadcast */
+          <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center">
+            <h3 className="font-serif text-lg font-bold text-zinc-900">
+              No direct {finderMode === "suppliers" ? "supplier" : "customer"} match found for
+              &ldquo;{search}&rdquo;
+            </h3>
+            <p className="mx-auto mt-1.5 max-w-md text-xs text-zinc-600">
+              Try a broader term (like <strong>tax consultation</strong>,{" "}
+              <strong>bookkeeping</strong>, <strong>digital solutions</strong>, or{" "}
+              <strong>AI solutions</strong>), or broadcast your request straight to the Cambodia
+              Deal Room on Telegram.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="rounded-xl border border-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
+              >
+                Reset Search
+              </button>
+              <button
+                type="button"
+                disabled={broadcastSent}
+                onClick={async () => {
+                  await onSendTelegram(
+                    "CC Cambodia — Supplier & Deal Room",
+                    "@cc_cambodia_deals",
+                    `📢 Member ${finderMode === "suppliers" ? "Supplier Request" : "Customer Offer"} from ${currentMember.contactPerson} (${currentMember.companyName}, ${currentMember.telegramHandle}): Looking for ${finderMode === "suppliers" ? "a trusted Cambodia supplier for" : "Cambodia customers who need"} "${search}". Please DM ${currentMember.telegramHandle}!`,
+                    "Group"
+                  );
+                  setBroadcastSent(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2AABEE] px-4 py-2 text-xs font-bold text-white hover:bg-[#1e98d8] disabled:bg-emerald-600"
+              >
+                <Send className="h-3.5 w-3.5" />
+                {broadcastSent
+                  ? "Posted to Telegram Deal Room!"
+                  : "Post Request to Telegram Deal Room"}
+              </button>
+            </div>
+          </div>
+        )
+      ) : (
+        /* MODE 3: AI PAIRWISE AUTO-MATCHES */
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {visibleMatches.map((m) => {
+            const supplierObj = members.find((x) => x.id === m.supplierId);
+            const customerObj = members.find((x) => x.id === m.customerId);
+            return (
+              <div
+                key={m.id}
+                className="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 ring-1 ring-emerald-600/20">
+                      <Handshake className="h-3.5 w-3.5" />
+                      {m.score}% Synergy Score
+                    </span>
+                    <span className="text-[11px] font-medium text-zinc-500">
+                      {m.supplierIndustry} → {m.customerIndustry}
+                    </span>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div
+                      onClick={() => supplierObj && onSelectMember(supplierObj)}
+                      className="cursor-pointer rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-3 transition hover:bg-emerald-50"
+                    >
+                      <div className="text-[10px] font-bold tracking-wider text-emerald-700 uppercase">
+                        Supplier
+                      </div>
+                      <div className="mt-1 text-xs font-bold text-zinc-900">
+                        {m.supplierCompany}
+                      </div>
+                      <div className="text-[11px] text-zinc-600">
+                        {m.supplierContact} ({m.supplierTelegram})
+                      </div>
+                      <div className="mt-2 text-[11px] font-medium text-emerald-900">
+                        Supplies: {m.matchedOfferings.join(", ")}
+                      </div>
+                    </div>
+
+                    <div
+                      onClick={() => customerObj && onSelectMember(customerObj)}
+                      className="cursor-pointer rounded-xl border border-amber-200/70 bg-amber-50/40 p-3 transition hover:bg-amber-50"
+                    >
+                      <div className="text-[10px] font-bold tracking-wider text-amber-800 uppercase">
+                        Customer / Buyer
+                      </div>
+                      <div className="mt-1 text-xs font-bold text-zinc-900">
+                        {m.customerCompany}
+                      </div>
+                      <div className="text-[11px] text-zinc-600">
+                        {m.customerContact} ({m.customerTelegram})
+                      </div>
+                      <div className="mt-2 text-[11px] font-medium text-amber-900">
+                        Needs: {m.matchedNeeds.join(", ")}
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="mt-3 text-xs leading-relaxed text-zinc-600">{m.rationale}</p>
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
+                  <CategoryBadge category={m.supplierCategory} size="xs" />
+                  <div className="flex flex-wrap gap-2">
+                    {onTrackDeal && (
+                      <button
+                        type="button"
+                        onClick={() => onTrackDeal(m)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                      >
+                        + Track Deal ($)
+                      </button>
                     )}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => handleIntro(m)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800"
+                    >
+                      {sentIds[m.id] ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-400" />
+                          Telegram Intro Sent
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-3.5 w-3.5" />
+                          Introduce via Telegram
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

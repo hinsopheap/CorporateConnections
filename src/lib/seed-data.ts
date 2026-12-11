@@ -122,7 +122,8 @@ export const INITIAL_MEMBERS: Member[] = [
       "Export air & sea logistics",
     ],
     supplierNeeds: [
-      "Fleet GPS & ERP software",
+      "Digital solutions, Fleet GPS & cloud bookkeeping ERP software",
+      "Tax consultation & cross-border customs advisory",
       "Solar rooftop power for cold warehouses",
       "Commercial vehicle insurance & fleet financing",
       "Packaging pallets & industrial shelving",
@@ -169,8 +170,8 @@ export const INITIAL_MEMBERS: Member[] = [
     supplierNeeds: [
       "Cold-chain freight & export sea logistics",
       "Custom export packaging & label printing",
-      "E-commerce web design & B2B digital marketing",
-      "Agricultural trade financing",
+      "Digital solutions, AI customer automation & B2B e-commerce",
+      "Bookkeeping & agricultural tax consultation",
     ],
     targetCustomers: [
       "Luxury hotels & restaurants",
@@ -206,16 +207,16 @@ export const INITIAL_MEMBERS: Member[] = [
     sources: ["Telegram", "LinkedIn"],
     bio: "Enterprise web platforms, ERP/CRM automation, AI chatbots, and performance digital marketing for fast-scaling Cambodian enterprises.",
     productsServices: [
-      "Custom ERP & Fleet GPS software integration",
-      "Enterprise web design & B2B e-commerce",
-      "AI chatbots & Telegram commerce automation",
-      "B2B digital marketing & brand strategy",
+      "Digital solutions, ERP & Fleet GPS software integration",
+      "Cloud bookkeeping & automated invoicing platforms",
+      "AI solutions, chatbots & Telegram commerce automation",
+      "Enterprise web design & B2B digital marketing",
     ],
     supplierNeeds: [
+      "Tax consultation service & corporate legal advisory",
+      "Bookkeeping audit & Cambodia GDT tax compliance",
       "Corporate office interior fit-out",
-      "Corporate legal & tax advisory",
-      "Executive leadership coaching",
-      "Corporate catering & event production",
+      "Corporate catering & executive event production",
     ],
     targetCustomers: [
       "Logistics & warehousing companies",
@@ -304,8 +305,8 @@ export const INITIAL_MEMBERS: Member[] = [
     supplierNeeds: [
       "Solar rooftop power for manufacturing plant",
       "Export logistics & domestic fleet delivery",
-      "Raw kraft paper & biodegradable film suppliers",
-      "Accounting & ISO audit advisory",
+      "Digital solutions, bookkeeping ERP & factory AI scheduling",
+      "Tax consultation & ISO accounting audit advisory",
     ],
     targetCustomers: [
       "Agricultural exporters",
@@ -339,15 +340,16 @@ export const INITIAL_MEMBERS: Member[] = [
     yearEstablished: 2014,
     annualRevenueBand: "$5M - $10M",
     sources: ["Telegram", "LinkedIn", "Chapter Referral"],
-    bio: "Corporate legal structuring, M&A due diligence, Cambodian tax compliance, commercial insurance brokerage, and cross-border trade finance advisory.",
+    bio: "Cambodia tax consultation service, monthly bookkeeping & accounting, corporate legal structuring, M&A due diligence, and trade finance advisory.",
     productsServices: [
-      "Corporate legal & tax advisory",
-      "Trade financing & commercial insurance structuring",
-      "M&A & joint-venture structuring",
-      "Accounting & regulatory audit compliance",
+      "Tax consultation service & Cambodia GDT tax compliance",
+      "Monthly bookkeeping, payroll & accounting advisory",
+      "Corporate legal & M&A joint-venture structuring",
+      "Trade financing & commercial insurance brokerage",
     ],
     supplierNeeds: [
-      "Enterprise CRM & document security IT",
+      "Digital solutions, AI automation & client CRM portal",
+      "Cloud bookkeeping automation & document security IT",
       "Executive event venues & hospitality catering",
       "Corporate brand design & website refresh",
     ],

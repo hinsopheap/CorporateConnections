@@ -237,6 +237,34 @@ export function UnifiedPlatformApp() {
     }
   };
 
+  const handleTrackPartnerDeal = async (
+    targetMember: Member,
+    targetRole: "supplier" | "customer",
+    topic: string
+  ) => {
+    const supplierId = targetRole === "supplier" ? targetMember.id : currentMember.id;
+    const customerId = targetRole === "supplier" ? currentMember.id : targetMember.id;
+    const cleanTopic = topic.replace(/^(Supplies|Actively Needs|Sector|Overview|Seeking|Profile):\s*/i, "");
+    const res = await fetch("/api/deals", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: `${cleanTopic.slice(0, 60)} (${targetMember.companyName.split(" ")[0]})`,
+        supplierId,
+        customerId,
+        stage: "Intro Sent",
+        valueUsd: 40000,
+        notes: `Matched via Supplier & Customer Finder (${targetRole} search).`,
+        referredBy: currentMember.contactPerson,
+      }),
+    });
+    if (res.ok) {
+      await fetchState();
+      showToast(`Deal logged with ${targetMember.companyName} in Deals & ROI ($)!`);
+      setMemberTab("deals");
+    }
+  };
+
   const handleImportLead = async (leadId: string) => {
     const res = await fetch("/api/leads", {
       method: "POST",
@@ -264,7 +292,7 @@ export function UnifiedPlatformApp() {
       badge: unreadMemberAlerts > 0 ? `${unreadMemberAlerts} New` : "Live Bot",
     },
     { id: "directory", label: "Member Directory", icon: Users },
-    { id: "matches", label: "Supplier–Customer Matches", icon: Handshake },
+    { id: "matches", label: "Find Suppliers & Customers", icon: Handshake },
     { id: "deals", label: "Deals & ROI ($)", icon: DollarSign },
     { id: "events", label: "Chapter Events", icon: Calendar },
     { id: "chatbot", label: "AI Chatbot & Posters", icon: Bot, badge: "Active Only" },
@@ -630,6 +658,7 @@ export function UnifiedPlatformApp() {
                   onSelectMember={(m) => setSelectedDrawerMemberId(m.id)}
                   onSendTelegram={handleSendTelegram}
                   onTrackDeal={handleTrackDealFromMatch}
+                  onTrackPartnerDeal={handleTrackPartnerDeal}
                 />
               )}
               {memberTab === "deals" && (
