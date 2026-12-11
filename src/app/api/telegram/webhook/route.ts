@@ -65,6 +65,33 @@ export async function POST(req: NextRequest) {
     const chatId = String(msg.chat?.id ?? msg.from?.id ?? "unknown");
     const incomingText = msg.text.trim();
 
+    // Utility command /app or /miniapp opens the Telegram Mini App directly inside Telegram
+    if (/^\/(app|miniapp|start)\b/i.test(incomingText)) {
+      const miniAppButton = {
+        inline_keyboard: [
+          [
+            {
+              text: "🚀 Open CC Cambodia Mini App",
+              web_app: { url: config.miniAppUrl },
+            },
+          ],
+        ],
+      };
+
+      if (/^\/(app|miniapp)\b/i.test(incomingText)) {
+        const replyText = `🇰🇭 CorporateConnections® Cambodia Mini App\n\nTap the button below to open Find Suppliers & Customers, Daily 6:00 AM Business Opportunities, Chapter Events, and AI Poster Studio directly inside Telegram — auto-signed in with your Telegram account!`;
+        if (!isSimulated) {
+          await sendTelegramMessage(chatId, replyText, { replyMarkup: miniAppButton });
+        }
+        return NextResponse.json({
+          ok: true,
+          accessGranted: true,
+          replyText,
+          miniAppUrl: config.miniAppUrl,
+        });
+      }
+    }
+
     // Utility command /myid so Admins & Members can easily read their numeric chat_id for private Telegram groups
     if (incomingText.toLowerCase().startsWith("/myid")) {
       const idReply = `🆔 Telegram Chat Info\n• Chat ID: ${chatId}\n• Chat Type: ${msg.chat?.type || "private"}\n• Username: ${normalizedHandle || "(none)"}\n\nPaste this Chat ID into Vercel Environment Variables (TELEGRAM_MEMBER_GROUP_CHAT_ID or TELEGRAM_ADMIN_GROUP_CHAT_ID) to receive live alerts here.`;
@@ -174,9 +201,20 @@ export async function POST(req: NextRequest) {
       replyText += `\n\n🎨 Poster Created: "${agentResult.poster.headline}"\nShare Tag: ${agentResult.poster.ctaText}\nOpen CC Cambodia Hub → Poster Studio to download PNG or forward to your Telegram groups.`;
     }
 
+    const miniAppMarkup = {
+      inline_keyboard: [
+        [
+          {
+            text: "🚀 Open CC Cambodia Mini App",
+            web_app: { url: config.miniAppUrl },
+          },
+        ],
+      ],
+    };
+
     const delivery = isSimulated
       ? { ok: true, mode: "Telegram Simulation" as const, detail: "Simulated webhook reply" }
-      : await sendTelegramMessage(chatId, replyText);
+      : await sendTelegramMessage(chatId, replyText, { replyMarkup: miniAppMarkup });
 
     const event: WebhookEventLog = {
       id: makeId("wh"),

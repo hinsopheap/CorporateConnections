@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   LayoutDashboard,
   Users,
@@ -20,6 +21,7 @@ import {
   Calendar,
   LogIn,
   Sunrise,
+  Smartphone,
 } from "lucide-react";
 import {
   Administrator,
@@ -388,6 +390,13 @@ export function UnifiedPlatformApp() {
 
       {/* Active Persona / Admin Switcher Footer */}
       <div className="border-t border-white/10 p-4">
+        <Link
+          href="/tg-mini-app"
+          className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#2AABEE] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#1e98d8]"
+        >
+          <Smartphone className="h-3.5 w-3.5" />
+          Open Telegram Mini App
+        </Link>
         {mode === "member" ? (
           <div className="space-y-2">
             <div className="text-[10px] font-bold tracking-wider text-zinc-500 uppercase">

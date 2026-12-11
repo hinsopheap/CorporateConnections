@@ -13,6 +13,12 @@ export function getTelegramConfig() {
     process.env.TELEGRAM_DEFAULT_GROUP_CHAT_ID?.trim() ||
     "";
   const adminGroupChatId = process.env.TELEGRAM_ADMIN_GROUP_CHAT_ID?.trim() || "";
+  const appBaseUrl =
+    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : "https://corporate-connections.vercel.app");
+
   return {
     isLiveConfigured: Boolean(token),
     hasWebhookSecret: Boolean(webhookSecret),
@@ -22,6 +28,7 @@ export function getTelegramConfig() {
     adminGroupChatId,
     hasDedicatedAdminBot: Boolean(process.env.TELEGRAM_ADMIN_BOT_TOKEN?.trim()),
     adminToken,
+    miniAppUrl: `${appBaseUrl.replace(/\/$/, "")}/tg-mini-app`,
     botUsername: process.env.TELEGRAM_BOT_USERNAME?.trim() || "@CCCambodiaAIBot",
   };
 }
@@ -43,7 +50,10 @@ export function resolveTelegramTarget(chatIdOrHandle: string): string {
 export async function sendTelegramMessage(
   chatIdOrHandle: string,
   text: string,
-  options?: { useAdminBot?: boolean }
+  options?: {
+    useAdminBot?: boolean;
+    replyMarkup?: Record<string, unknown>;
+  }
 ): Promise<TelegramSendResult> {
   const cfg = getTelegramConfig();
   const token = options?.useAdminBot ? cfg.adminToken : process.env.TELEGRAM_BOT_TOKEN?.trim();
@@ -58,13 +68,18 @@ export async function sendTelegramMessage(
   }
 
   try {
+    const payload: Record<string, unknown> = {
+      chat_id: resolvedTarget,
+      text,
+    };
+    if (options?.replyMarkup) {
+      payload.reply_markup = options.replyMarkup;
+    }
+
     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: resolvedTarget,
-        text,
-      }),
+      body: JSON.stringify(payload),
     });
 
     if (!res.ok) {

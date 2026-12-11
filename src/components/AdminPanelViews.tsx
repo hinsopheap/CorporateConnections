@@ -1233,6 +1233,19 @@ export function AdminTelegramAndAutomationsView({
             {simRunning ? "Sending Webhook Update…" : "Test Live /api/telegram/webhook"}
           </button>
 
+          <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-3 text-[11px] text-sky-950">
+            <div className="font-bold text-sky-900">
+              📱 Telegram Mini App URL (for @BotFather /setmenubutton)
+            </div>
+            <div className="mt-1 font-mono text-[11px] text-sky-800">
+              https://corporate-connections.vercel.app/tg-mini-app
+            </div>
+            <p className="mt-1 text-zinc-600">
+              Users sending <code>/app</code> or <code>/start</code> to your bot also receive an
+              inline <strong>Open CC Cambodia Mini App</strong> button automatically.
+            </p>
+          </div>
+
           {simResult && (
             <div
               className={`rounded-xl border p-3.5 text-xs ${
